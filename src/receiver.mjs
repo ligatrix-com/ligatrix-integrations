@@ -62,11 +62,13 @@ export function createReceiver({ token, failures = {} } = {}) {
     if (!/^application\/json\b/i.test(req.headers["content-type"] ?? "")) return send(res, 400, problem("", "Content-Type must be application/json"));
     const chunks = [];
     let size = 0;
+    // Read to the end even when over the limit, so the client gets the answer
+    // instead of a reset connection; past the limit, chunks are dropped.
     for await (const chunk of req) {
       size += chunk.length;
-      if (size > MAX_BODY) return send(res, 400, problem("", `body is larger than ${MAX_BODY} bytes`));
-      chunks.push(chunk);
+      if (size <= MAX_BODY) chunks.push(chunk);
     }
+    if (size > MAX_BODY) return send(res, 400, problem("", `body is larger than ${MAX_BODY} bytes`));
     let body;
     try {
       body = JSON.parse(Buffer.concat(chunks).toString("utf8"));

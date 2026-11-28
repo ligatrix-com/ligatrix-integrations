@@ -36,11 +36,13 @@ export function createWebhookServer({ pipeline, clock = { now: () => Date.now() 
     }
     const chunks = [];
     let size = 0;
+    // Read to the end even when over the limit, so the sender gets the 413
+    // instead of a reset connection; past the limit, chunks are dropped.
     for await (const chunk of req) {
       size += chunk.length;
-      if (size > maxBytes) return send(res, 413, { error: `body is larger than ${maxBytes} bytes` });
-      chunks.push(chunk);
+      if (size <= maxBytes) chunks.push(chunk);
     }
+    if (size > maxBytes) return send(res, 413, { error: `body is larger than ${maxBytes} bytes` });
     const arrived = clock.now();
     const webhook = {
       source: m[1],

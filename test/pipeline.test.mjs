@@ -1,0 +1,181 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createPipeline } from "../src/pipeline.mjs";
+import { loadSchemas } from "../src/schema.mjs";
+import { CURRENT, PREVIOUS, T0, fakeClock, payload, scriptedFetch, signed, tempDir } from "../test-support/helpers.mjs";
+
+const SOURCES = { crm: { secrets: [CURRENT] }, helpdesk: { secrets: [CURRENT] }, payments: { secrets: [CURRENT] }, forms: { secrets: [CURRENT] } };
+
+async function makePipeline(steps = [201], options = {}) {
+  const scripted = scriptedFetch(steps);
+  const clock = fakeClock(T0 * 1000);
+  const pipeline = createPipeline({
+    storeDir: await tempDir(),
+    sources: SOURCES,
+    portal: { url: "http://portal.test", token: "intake-token" },
+    retry: { maxAttempts: 3, baseDelayMs: 100, maxDelayMs: 1000, timeoutMs: 1000 },
+    fetch: scripted.fetch,
+    clock,
+    random: () => 0.5,
+    ...options,
+  });
+  return { pipeline, calls: scripted.calls, clock };
+}
+
+test("a signed webhook is delivered once; the same webhook again is dropped as a duplicate", async () => {
+  const { pipeline, calls } = await makePipeline();
+  const webhook = signed("crm");
+  const first = await pipeline.handle(webhook);
+  assert.deepEqual([first.result, first.externalId, first.requestId, first.type, first.source], ["delivered", "crm:evt-1001", "REQ-0001", "purchase", "crm"]);
+  const again = await pipeline.handle(webhook);
+  assert.deepEqual([again.result, again.requestId, again.state], ["duplicate", "REQ-0001", "delivered"]);
+  assert.equal(calls.length, 1, "the duplicate never reached the portal");
+  assert.equal((await pipeline.keys.get("crm:evt-1001")).state, "delivered");
+});
+
+test("a resent webhook with a fresh signature but the same event id is still a duplicate", async () => {
+  const { pipeline, calls } = await makePipeline();
+  await pipeline.handle(signed("helpdesk", { t: T0 - 60 }));
+  const resent = await pipeline.handle(signed("helpdesk", { t: T0 }));
+  assert.equal(resent.result, "duplicate");
+  assert.equal(calls.length, 1);
+});
+
+test("ten copies arriving together are delivered exactly once", async () => {
+  const { pipeline, calls } = await makePipeline();
+  const webhook = signed("payments");
+  const outcomes = await Promise.all(Array.from({ length: 10 }, () => pipeline.handle(webhook)));
+  assert.equal(outcomes.filter((o) => o.result === "delivered").length, 1);
+  assert.equal(outcomes.filter((o) => o.result === "duplicate").length, 9);
+  assert.equal(calls.length, 1);
+});
+
+test("a bad signature goes to the dead-letter queue with the webhook kept, valid against its schema", async () => {
+  const { pipeline, calls } = await makePipeline();
+  const webhook = signed("forms", { secrets: ["not-the-configured-key"] });
+  const outcome = await pipeline.handle(webhook);
+  assert.deepEqual([outcome.result, outcome.stage, outcome.code, outcome.deadLetterId], ["dead-lettered", "verify", "mismatch", "DLQ-0001"]);
+  assert.equal(calls.length, 0);
+  const entry = await pipeline.deadLetters.get("DLQ-0001");
+  assert.deepEqual([entry.status, entry.reason, entry.source, entry.attempts], ["open", "signature does not match", "forms", 0]);
+  assert.deepEqual(entry.webhook, webhook);
+  const { validate } = await loadSchemas();
+  assert.deepEqual(validate("dead-letter", entry).errors, []);
+});
+
+test("a record that is not a webhook is dead-lettered without keeping it", async () => {
+  const { pipeline } = await makePipeline();
+  const outcome = await pipeline.handle({ source: "../etc", headers: {}, body: 7 });
+  assert.deepEqual([outcome.result, outcome.stage, outcome.source], ["dead-lettered", "verify", "unknown"]);
+  const entry = await pipeline.deadLetters.get(outcome.deadLetterId);
+  assert.equal(entry.webhook, undefined);
+  const { validate } = await loadSchemas();
+  assert.deepEqual(validate("dead-letter", entry).errors, []);
+});
+
+test("a verified webhook the normaliser refuses is dead-lettered at normalise", async () => {
+  const { pipeline } = await makePipeline();
+  const data = payload("crm");
+  data.data.deal.amount = "lots";
+  const outcome = await pipeline.handle(signed("crm", { data }));
+  assert.deepEqual([outcome.result, outcome.stage, outcome.code], ["dead-lettered", "normalise", "bad-payload"]);
+});
+
+test("an event type that is not used is ignored, and nothing is stored", async () => {
+  const { pipeline, calls } = await makePipeline();
+  const outcome = await pipeline.handle(signed("crm", { data: payload("crm", T0, { type: "contact.updated", data: {} }) }));
+  assert.deepEqual([outcome.result, outcome.sourceEvent], ["ignored", "contact.updated"]);
+  assert.equal(calls.length, 0);
+  assert.deepEqual(await pipeline.keys.all(), {});
+  assert.deepEqual(await pipeline.deadLetters.list(), []);
+});
+
+test("503 then 201: retried and delivered, with the waits taken on the clock", async () => {
+  const { pipeline, calls, clock } = await makePipeline([503, 201]);
+  const outcome = await pipeline.handle(signed("crm"));
+  assert.deepEqual([outcome.result, outcome.attempts], ["delivered", 2]);
+  assert.deepEqual(clock.sleeps, [75]);
+  assert.equal(calls.length, 2);
+});
+
+test("a 400 from the portal is final: dead-lettered at deliver after one attempt, key released", async () => {
+  const { pipeline, calls } = await makePipeline([{ status: 400, body: { errors: [{ path: "/title", message: "too short" }] } }]);
+  const outcome = await pipeline.handle(signed("crm"));
+  assert.deepEqual([outcome.result, outcome.stage, outcome.final, outcome.lastStatus], ["dead-lettered", "deliver", true, 400]);
+  assert.equal(calls.length, 1);
+  assert.equal(await pipeline.keys.get("crm:evt-1001"), undefined);
+  const entry = await pipeline.deadLetters.get(outcome.deadLetterId);
+  assert.deepEqual([entry.externalId, entry.lastStatus, entry.event.id], ["crm:evt-1001", 400, "crm:evt-1001"]);
+  const { validate } = await loadSchemas();
+  assert.deepEqual(validate("dead-letter", entry).errors, []);
+});
+
+test("retries exhausted: dead-lettered; replayed once the portal is back, it resolves", async () => {
+  const steps = [503, 503, 503, 201];
+  const { pipeline, calls } = await makePipeline(steps);
+  const outcome = await pipeline.handle(signed("payments"));
+  assert.deepEqual([outcome.result, outcome.attempts, outcome.final], ["dead-lettered", 3, false]);
+  assert.match(outcome.reason, /gave up after 3 attempts/);
+
+  const replayed = await pipeline.replay(outcome.deadLetterId);
+  assert.deepEqual([replayed.result, replayed.resolved, replayed.summary], ["delivered", true, "delivered as REQ-0004"]);
+  assert.equal(calls.length, 4);
+  const entry = await pipeline.deadLetters.get(outcome.deadLetterId);
+  assert.deepEqual([entry.status, entry.replays.map((r) => r.outcome)], ["resolved", ["delivered as REQ-0004"]]);
+  assert.deepEqual(await pipeline.deadLetters.list(), []);
+  assert.equal((await pipeline.replay(outcome.deadLetterId)).result, "already-resolved");
+});
+
+test("a replay that fails again keeps the entry open and records the attempt", async () => {
+  const { pipeline } = await makePipeline([503]);
+  const outcome = await pipeline.handle(signed("payments"));
+  const replayed = await pipeline.replay(outcome.deadLetterId);
+  assert.deepEqual([replayed.result, replayed.resolved], ["failed", false]);
+  assert.match(replayed.summary, /^delivery failed again: gave up after 3 attempts/);
+  const entry = await pipeline.deadLetters.get(outcome.deadLetterId);
+  assert.deepEqual([entry.status, entry.replays.length], ["open", 1]);
+});
+
+test("a bad signature replayed with the same secrets is still refused; after the secret is fixed it is delivered", async () => {
+  const webhook = signed("forms", { secrets: [PREVIOUS] });
+  const storeDir = await tempDir();
+  const { pipeline } = await makePipeline([201], { storeDir });
+  const outcome = await pipeline.handle(webhook);
+  const still = await pipeline.replay(outcome.deadLetterId);
+  assert.deepEqual([still.result, still.summary], ["refused", "still refused: signature does not match"]);
+
+  // The operator adds the key the sender was still using, and replays.
+  const fixed = (await makePipeline([201], { storeDir, sources: { ...SOURCES, forms: { secrets: [CURRENT, PREVIOUS] } } })).pipeline;
+  const replayed = await fixed.replay(outcome.deadLetterId);
+  assert.deepEqual([replayed.result, replayed.resolved], ["delivered", true]);
+});
+
+test("a dead-lettered webhook is replayed against its own receivedAt, not today's clock", async () => {
+  const webhook = signed("crm", { secrets: ["wrong-key-for-now-123"] });
+  const storeDir = await tempDir();
+  const { pipeline } = await makePipeline([201], { storeDir });
+  const outcome = await pipeline.handle(webhook);
+  const later = createPipeline({
+    storeDir,
+    sources: { crm: { secrets: ["wrong-key-for-now-123"] } },
+    portal: { url: "http://portal.test", token: "t" },
+    fetch: scriptedFetch([201]).fetch,
+    clock: fakeClock((T0 + 90 * 86_400) * 1000), // three months on
+  });
+  const replayed = await later.replay(outcome.deadLetterId);
+  assert.equal(replayed.result, "delivered");
+});
+
+test("the portal already holding a request counts as delivered, and is remembered", async () => {
+  const { pipeline } = await makePipeline([{ status: 200, body: { id: "REQ-0042", status: "submitted", duplicate: true } }]);
+  const outcome = await pipeline.handle(signed("crm"));
+  assert.deepEqual([outcome.result, outcome.requestId, outcome.duplicateAtPortal], ["delivered", "REQ-0042", true]);
+  const entry = await pipeline.keys.get("crm:evt-1001");
+  assert.deepEqual([entry.state, entry.duplicateAtPortal], ["delivered", true]);
+});
+
+test("replaying an id that does not exist says so", async () => {
+  const { pipeline } = await makePipeline();
+  assert.deepEqual(await pipeline.replay("DLQ-0999"), { result: "missing", deadLetterId: "DLQ-0999" });
+  assert.throws(() => createPipeline({}), /needs storeDir/);
+});
