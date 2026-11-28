@@ -5,6 +5,15 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.3] - 2026-11-28
+
+### Fixed
+
+- The dead-letter cap measured a webhook as compact JSON, but the file was written indented, so a webhook of many short
+  headers just under the cap was stored about a fifth larger: 1,000 of them made a file near 78 MB, not the 64 MB the
+  README states. The state files are now written as compact JSON, the form the cap measures, and a test fills the queue
+  with such webhooks and checks the file's size in bytes.
+
 ## [0.2.2] - 2026-11-28
 
 ### Fixed
