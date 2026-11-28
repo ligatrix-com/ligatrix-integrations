@@ -1,6 +1,6 @@
 {
   "name": "@ligatrix/integrations",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "Webhooks, CRM and helpdesk events in one validated shape: signed, deduped and retried.",
   "keywords": ["webhooks", "hmac", "signature", "idempotency", "retry", "dead-letter-queue", "json-schema", "cli"],
   "type": "module",

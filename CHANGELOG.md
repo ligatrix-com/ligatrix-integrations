@@ -5,6 +5,15 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.4] - 2026-11-28
+
+### Fixed
+
+- A signed webhook with a very long amount was refused with a reason that quoted the whole amount, and the dead-letter
+  entry kept that reason: about 1 MB an entry, past what the README states. The reason an entry keeps is now cut to 500
+  characters (`DEAD_LETTER_MAX_REASON`), an amount is quoted to at most 32 characters, and the forms schema limits the
+  amount to 24 characters. The README states the largest entry and file exactly.
+
 ## [0.2.3] - 2026-11-28
 
 ### Fixed
