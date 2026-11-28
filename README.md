@@ -76,7 +76,7 @@ Receives live webhooks on `POST /webhooks/<source>` and answers each sender:
 | `200` | Delivered, a duplicate dropped, an event type that is not used, or a delivery that failed and is now in the dead-letter queue (ours to replay, so the sender should not keep resending it) |
 | `401` | The signature or its timestamp was refused; the webhook is kept in the dead-letter queue |
 | `400` | The payload verified but cannot become a request; kept in the dead-letter queue |
-| `404`, `405`, `413` | An unknown path or source, another method, a body over 1 MB |
+| `404`, `405`, `413` | An unknown path or source, another method, a body over 1 MB. A body still arriving at 2 MB is not read further: the connection is closed after the 413, and the sender may see it reset instead |
 
 `GET /health` answers 200. A live webhook's replay window is measured from the moment it arrived.
 
@@ -206,12 +206,13 @@ npm test
 npm run lint
 ```
 
-171 tests on `node:test`: for each of the four sources, a fresh signature, the edge of the window, too old, from the future,
+173 tests on `node:test`: for each of the four sources, a fresh signature, the edge of the window, too old, from the future,
 a tampered body, a wrong secret, a rotated key, a missing header and header names in any case; malformed headers per scheme;
 the schemas and the byte-for-byte copy of the intake schema; the atomic store across four processes; delivery and retry
 under a fake clock (503, 429 with `Retry-After`, network errors, a timeout, every final 4xx, exhausted attempts); the receiver
 against the intake contract; the pipeline end to end, including ten copies at once delivered exactly once and a
-dead-letter entry recovered after a key is added; the listener; the CLI in-process and as a real process; and the recorded
+dead-letter entry recovered after a key is added; the listener, including a body that keeps coming past twice the limit
+and is cut off; the CLI in-process and as a real process; and the recorded
 example. CI runs the tests, the lint and `npm run example` on Node.js 20 and 22.
 
 ## Versioning and support

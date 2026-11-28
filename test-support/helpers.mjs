@@ -1,9 +1,11 @@
 // Shared test helpers (kept outside test/ so the runner does not load them as
 // a test file): temporary folders, a clock that does not wait, a scripted
-// fetch, signed webhooks for every source, and an in-process CLI runner.
+// fetch, signed webhooks for every source, an in-process CLI runner, and a
+// request body that keeps coming.
 
 import { after } from "node:test";
 import { mkdtemp, rm } from "node:fs/promises";
+import { request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -131,4 +133,41 @@ export async function cli(args, { cwd = ROOT, env = {}, isTTY = false, ...io } =
     ...io,
   });
   return { code, stdout, stderr };
+}
+
+/**
+ * POSTs up to `total` bytes to `url` as fast as the server takes them, and
+ * resolves when the request ends or its connection is closed:
+ * { written, status } (status is null when no answer arrived).
+ */
+export function streamBody(url, { total, headers = {}, chunkBytes = 64 * 1024 } = {}) {
+  const { hostname, port, pathname } = new URL(url);
+  return new Promise((resolve) => {
+    let written = 0;
+    let status = null;
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      resolve({ written, status });
+    };
+    const req = httpRequest({ host: hostname, port, path: pathname, method: "POST", headers });
+    req.on("response", (res) => {
+      status = res.statusCode;
+      res.resume();
+      res.on("end", finish);
+      res.on("error", finish);
+    });
+    req.on("error", finish);
+    req.on("close", finish);
+    const chunk = Buffer.alloc(chunkBytes, 120);
+    const pump = () => {
+      while (!done && written < total) {
+        written += chunk.length;
+        if (!req.write(chunk)) return req.once("drain", pump);
+      }
+      if (!done) req.end();
+    };
+    pump();
+  });
 }

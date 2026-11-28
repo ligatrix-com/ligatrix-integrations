@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createWebhookServer } from "../src/listen.mjs";
 import { createPipeline } from "../src/pipeline.mjs";
-import { CURRENT, T0, payload, scriptedFetch, signed, tempDir } from "../test-support/helpers.mjs";
+import { CURRENT, T0, payload, scriptedFetch, signed, streamBody, tempDir } from "../test-support/helpers.mjs";
 
 async function withListener(steps, fn, { maxBytes } = {}) {
   const now = T0 * 1000;
@@ -81,6 +81,17 @@ test("health, unknown paths, unknown sources, other methods and oversized bodies
     assert.deepEqual([get.status, get.headers.get("allow")], [405, "POST"]);
     const big = await fetch(`${base}/webhooks/crm`, { method: "POST", body: "x".repeat(5000) });
     assert.equal(big.status, 413);
+    assert.equal((await fetch(`${base}/health`)).status, 200, "still answering afterwards");
+  }, { maxBytes: 4096 });
+});
+
+test("a body that keeps coming past twice the limit is cut off, not read to its end", async () => {
+  await withListener([201], async ({ base, outcomes }) => {
+    const total = 64 * 1024 * 1024;
+    const sent = await streamBody(`${base}/webhooks/crm`, { total, headers: { "content-type": "application/json" } });
+    assert.ok(sent.written < total, `the listener read all ${sent.written} bytes`);
+    assert.ok(sent.status === 413 || sent.status === null, `answered ${sent.status}`);
+    assert.deepEqual(outcomes, [], "nothing reached the pipeline");
     assert.equal((await fetch(`${base}/health`)).status, 200, "still answering afterwards");
   }, { maxBytes: 4096 });
 });

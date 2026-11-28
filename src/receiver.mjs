@@ -12,6 +12,7 @@
 
 import { createHash, timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
+import { readBody } from "./body.mjs";
 import { loadSchemas } from "./schema.mjs";
 
 const MAX_BODY = 1024 * 1024;
@@ -23,9 +24,9 @@ export function tokenMatches(presented, expected) {
   return typeof presented === "string" && timingSafeEqual(digest(presented), digest(expected));
 }
 
-function send(res, status, body) {
+function send(res, status, body, headers = {}) {
   const text = body === undefined ? "" : `${JSON.stringify(body)}\n`;
-  res.writeHead(status, { "content-type": "application/json", "content-length": Buffer.byteLength(text) });
+  res.writeHead(status, { "content-type": "application/json", "content-length": Buffer.byteLength(text), ...headers });
   res.end(text);
 }
 
@@ -60,18 +61,11 @@ export function createReceiver({ token, failures = {} } = {}) {
     }
 
     if (!/^application\/json\b/i.test(req.headers["content-type"] ?? "")) return send(res, 400, problem("", "Content-Type must be application/json"));
-    const chunks = [];
-    let size = 0;
-    // Read to the end even when over the limit, so the client gets the answer
-    // instead of a reset connection; past the limit, chunks are dropped.
-    for await (const chunk of req) {
-      size += chunk.length;
-      if (size <= MAX_BODY) chunks.push(chunk);
-    }
-    if (size > MAX_BODY) return send(res, 400, problem("", `body is larger than ${MAX_BODY} bytes`));
+    const read = await readBody(req, MAX_BODY);
+    if (read.tooLarge) return send(res, 400, problem("", `body is larger than ${MAX_BODY} bytes`), read.close ? { connection: "close" } : {});
     let body;
     try {
-      body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+      body = JSON.parse(read.body.toString("utf8"));
     } catch {
       return send(res, 400, problem("", "body is not JSON"));
     }

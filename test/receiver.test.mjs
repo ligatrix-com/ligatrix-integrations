@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createReceiver, tokenMatches } from "../src/receiver.mjs";
+import { streamBody } from "../test-support/helpers.mjs";
 
 const TOKEN = "receiver-test-token";
 const request = (overrides = {}) => ({
@@ -108,6 +109,18 @@ test("a body over 1 MB is refused with 400", async () => {
     const huge = JSON.stringify(request({ details: "x".repeat(1024 * 1024) }));
     const result = await post(base, { body: huge, key: "crm:evt-1" });
     assert.deepEqual([result.status, result.body.errors[0].message], [400, "body is larger than 1048576 bytes"]);
+    assert.equal(receiver.requests.length, 0);
+    assert.equal((await post(base)).status, 201, "the receiver still answers afterwards");
+  });
+});
+
+test("a body that keeps coming past 2 MB is cut off, not read to its end", async () => {
+  await withReceiver({}, async (receiver, base) => {
+    const total = 64 * 1024 * 1024;
+    const headers = { "content-type": "application/json", authorization: `Bearer ${TOKEN}`, "idempotency-key": "crm:evt-1" };
+    const sent = await streamBody(`${base}/api/requests`, { total, headers });
+    assert.ok(sent.written < total, `the receiver read all ${sent.written} bytes`);
+    assert.ok(sent.status === 400 || sent.status === null, `answered ${sent.status}`);
     assert.equal(receiver.requests.length, 0);
     assert.equal((await post(base)).status, 201, "the receiver still answers afterwards");
   });

@@ -8,16 +8,18 @@
 //        ours to replay, so the source must not keep sending it)
 //   401  the signature or its timestamp was refused (and dead-lettered)
 //   400  the payload verified but cannot become a request (and dead-lettered)
-//   404  an unknown path or source; 413 a body over the limit
+//   404  an unknown path or source; 413 a body over the limit (with the
+//        connection closed when it was still arriving at twice the limit)
 
 import { createServer } from "node:http";
+import { readBody } from "./body.mjs";
 import { SOURCES } from "./sources/index.mjs";
 
 export const MAX_WEBHOOK_BYTES = 1024 * 1024;
 
-function send(res, status, body) {
+function send(res, status, body, headers = {}) {
   const text = `${JSON.stringify(body)}\n`;
-  res.writeHead(status, { "content-type": "application/json", "content-length": Buffer.byteLength(text) });
+  res.writeHead(status, { "content-type": "application/json", "content-length": Buffer.byteLength(text), ...headers });
   res.end(text);
 }
 
@@ -34,21 +36,14 @@ export function createWebhookServer({ pipeline, clock = { now: () => Date.now() 
       res.setHeader("allow", "POST");
       return send(res, 405, { error: "only POST is accepted" });
     }
-    const chunks = [];
-    let size = 0;
-    // Read to the end even when over the limit, so the sender gets the 413
-    // instead of a reset connection; past the limit, chunks are dropped.
-    for await (const chunk of req) {
-      size += chunk.length;
-      if (size <= maxBytes) chunks.push(chunk);
-    }
-    if (size > maxBytes) return send(res, 413, { error: `body is larger than ${maxBytes} bytes` });
+    const read = await readBody(req, maxBytes);
+    if (read.tooLarge) return send(res, 413, { error: `body is larger than ${maxBytes} bytes` }, read.close ? { connection: "close" } : {});
     const arrived = clock.now();
     const webhook = {
       source: m[1],
       receivedAt: new Date(arrived).toISOString(),
       headers: Object.fromEntries(Object.entries(req.headers).filter(([, v]) => typeof v === "string")),
-      body: Buffer.concat(chunks).toString("utf8"),
+      body: read.body.toString("utf8"),
     };
     const outcome = await pipeline.handle(webhook, { windowFrom: arrived });
     onOutcome?.(outcome);
