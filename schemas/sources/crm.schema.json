@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ligatrix-com/ligatrix-integrations/schemas/sources/crm.schema.json",
+  "title": "CRM webhook payload",
+  "description": "What the CRM source sends. Event types other than deal.won and contact.access_requested pass this check and are then ignored.",
+  "type": "object",
+  "required": ["id", "type", "createdAt", "data"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,120}$" },
+    "type": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "createdAt": { "description": "Unix time in seconds.", "type": "integer", "minimum": 0 },
+    "data": { "type": "object" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "type": { "const": "deal.won" } } },
+      "then": { "properties": { "data": { "$ref": "#/$defs/dealWon" } } }
+    },
+    {
+      "if": { "properties": { "type": { "const": "contact.access_requested" } } },
+      "then": { "properties": { "data": { "$ref": "#/$defs/accessRequested" } } }
+    }
+  ],
+  "$defs": {
+    "person": {
+      "type": "object",
+      "required": ["role"],
+      "properties": {
+        "role": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "email": { "type": "string", "maxLength": 254 }
+      }
+    },
+    "dealWon": {
+      "type": "object",
+      "required": ["deal", "owner"],
+      "properties": {
+        "deal": {
+          "type": "object",
+          "required": ["id", "name", "amount", "currency"],
+          "properties": {
+            "id": { "type": "string", "minLength": 1 },
+            "name": { "type": "string", "minLength": 1 },
+            "amount": { "description": "A decimal string in major units, e.g. 18450.00.", "type": "string", "pattern": "^[0-9]{1,9}(\\.[0-9]{1,2})?$" },
+            "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+            "notes": { "type": "string" }
+          }
+        },
+        "owner": { "$ref": "#/$defs/person" }
+      }
+    },
+    "accessRequested": {
+      "type": "object",
+      "required": ["contact", "access"],
+      "properties": {
+        "contact": {
+          "type": "object",
+          "required": ["id", "role", "account"],
+          "properties": {
+            "id": { "type": "string", "minLength": 1 },
+            "role": { "type": "string", "minLength": 2, "maxLength": 80 },
+            "email": { "type": "string", "maxLength": 254 },
+            "account": { "type": "string", "minLength": 1 }
+          }
+        },
+        "access": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

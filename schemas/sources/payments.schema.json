@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ligatrix-com/ligatrix-integrations/schemas/sources/payments.schema.json",
+  "title": "Payment provider webhook payload",
+  "description": "What the payment provider source sends. Amounts are integer minor units, currencies lower case.",
+  "type": "object",
+  "required": ["id", "type", "created", "data"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,120}$" },
+    "type": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "created": { "description": "Unix time in seconds.", "type": "integer", "minimum": 0 },
+    "data": { "type": "object" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "type": { "enum": ["refund.requested", "dispute.opened"] } } },
+      "then": { "properties": { "data": { "$ref": "#/$defs/data" } } }
+    }
+  ],
+  "$defs": {
+    "data": {
+      "type": "object",
+      "required": ["object"],
+      "properties": {
+        "object": {
+          "type": "object",
+          "required": ["id", "amount", "currency"],
+          "properties": {
+            "id": { "type": "string", "minLength": 1 },
+            "amount": { "type": "integer", "minimum": 0, "maximum": 100000000000 },
+            "currency": { "type": "string", "pattern": "^[a-z]{3}$" },
+            "reason": { "type": "string" },
+            "order": { "type": "string" },
+            "customerEmail": { "type": "string", "maxLength": 254 }
+          }
+        }
+      }
+    }
+  }
+}

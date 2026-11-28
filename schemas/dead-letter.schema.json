@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ligatrix-com/ligatrix-integrations/schemas/dead-letter.schema.json",
+  "title": "Dead-letter entry",
+  "description": "A webhook that could not be delivered, kept with what is needed to inspect it and replay it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "status", "stage", "reason", "source", "receivedAt", "failedAt", "attempts", "replays"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^DLQ-[0-9]{4,}$" },
+    "status": { "type": "string", "enum": ["open", "resolved"] },
+    "stage": { "description": "Where it stopped: the signature check, the normaliser, or delivery.", "type": "string", "enum": ["verify", "normalise", "deliver"] },
+    "reason": { "type": "string", "minLength": 1, "maxLength": 2000 },
+    "source": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,31}$" },
+    "externalId": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,31}:[A-Za-z0-9._-]{1,128}$" },
+    "receivedAt": { "type": "string", "format": "date-time" },
+    "failedAt": { "type": "string", "format": "date-time" },
+    "attempts": { "description": "Delivery attempts made; 0 when it never reached delivery.", "type": "integer", "minimum": 0 },
+    "lastStatus": { "description": "The last HTTP status the portal answered, when it answered.", "type": "integer", "minimum": 100, "maximum": 599 },
+    "webhook": { "$ref": "https://github.com/ligatrix-com/ligatrix-integrations/schemas/webhook.schema.json" },
+    "event": { "$ref": "https://github.com/ligatrix-com/ligatrix-integrations/schemas/event.schema.json" },
+    "replays": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["at", "outcome"],
+        "properties": {
+          "at": { "type": "string", "format": "date-time" },
+          "outcome": { "type": "string", "maxLength": 2000 }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ligatrix-com/ligatrix-portal/schemas/intake-request.schema.json",
+  "title": "Intake request",
+  "description": "One request entering the operations portal, from a person or from another system.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["externalId", "source", "type", "title", "requester", "occurredAt"],
+  "properties": {
+    "externalId": {
+      "description": "Unique per source, namespaced as <source>:<id>. Also sent as the Idempotency-Key header.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,31}:[A-Za-z0-9._-]{1,128}$"
+    },
+    "source": {
+      "description": "Where the request came from.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,31}$"
+    },
+    "type": {
+      "description": "What kind of request it is.",
+      "type": "string",
+      "enum": ["purchase", "refund", "access", "support", "change"]
+    },
+    "title": { "type": "string", "minLength": 3, "maxLength": 140 },
+    "details": { "type": "string", "maxLength": 4000 },
+    "requester": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["role"],
+      "properties": {
+        "role": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "email": { "type": "string", "maxLength": 254, "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$" }
+      }
+    },
+    "amountCents": { "description": "Integer cents, when the request involves money.", "type": "integer", "minimum": 0, "maximum": 100000000000 },
+    "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+    "occurredAt": { "description": "When the event happened at the source, RFC 3339.", "type": "string", "format": "date-time" }
+  }
+}

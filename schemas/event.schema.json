@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ligatrix-com/ligatrix-integrations/schemas/event.schema.json",
+  "title": "Event",
+  "description": "One incoming webhook after its signature is checked and its payload normalised. Every source becomes this shape; its request is what is delivered to the portal.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "source", "sourceEvent", "receivedAt", "signature", "request"],
+  "properties": {
+    "id": {
+      "description": "The request's externalId, <source>:<id>. Also the idempotency key.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,31}:[A-Za-z0-9._-]{1,128}$"
+    },
+    "source": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,31}$" },
+    "sourceEvent": { "description": "The event type as the source named it, e.g. deal.won.", "type": "string", "minLength": 1, "maxLength": 128 },
+    "receivedAt": { "description": "When the webhook reached us, RFC 3339.", "type": "string", "format": "date-time" },
+    "signature": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["scheme", "keyIndex", "signedAt"],
+      "properties": {
+        "scheme": { "type": "string", "enum": ["timestamp-header", "body-hex", "timestamp-base64", "multi-signature"] },
+        "keyIndex": { "description": "Which configured secret matched: 0 is the current one, 1 the previous one during a rotation.", "type": "integer", "minimum": 0 },
+        "signedAt": { "description": "The signed timestamp the replay window was measured against.", "type": "string", "format": "date-time" }
+      }
+    },
+    "request": { "$ref": "https://github.com/ligatrix-com/ligatrix-portal/schemas/intake-request.schema.json" }
+  }
+}

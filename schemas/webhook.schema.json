@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ligatrix-com/ligatrix-integrations/schemas/webhook.schema.json",
+  "title": "Recorded webhook",
+  "description": "A webhook exactly as it arrived: the raw body as a string, because the signature covers its bytes, and the headers that carry the signature.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["source", "receivedAt", "headers", "body"],
+  "properties": {
+    "source": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,31}$" },
+    "receivedAt": { "type": "string", "format": "date-time" },
+    "headers": { "type": "object", "additionalProperties": { "type": "string", "maxLength": 8192 } },
+    "body": { "type": "string", "maxLength": 1048576 },
+    "note": { "description": "A line for people reading the file. Never used.", "type": "string", "maxLength": 200 }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ligatrix-com/ligatrix-integrations/schemas/sources/forms.schema.json",
+  "title": "Form tool webhook payload",
+  "description": "One form submission. The form's id decides the request type; a form this package does not know is ignored.",
+  "type": "object",
+  "required": ["submissionId", "formId", "submittedAt", "answers"],
+  "properties": {
+    "submissionId": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,120}$" },
+    "formId": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "submittedAt": { "type": "string", "format": "date-time" },
+    "answers": {
+      "type": "object",
+      "required": ["summary", "role"],
+      "properties": {
+        "summary": { "type": "string", "minLength": 1 },
+        "details": { "type": "string" },
+        "role": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "email": { "type": "string", "maxLength": 254 },
+        "amount": { "description": "Major units as typed, e.g. 1,240.50.", "type": "string", "pattern": "^[0-9]{1,3}(,?[0-9]{3})*(\\.[0-9]{1,2})?$" },
+        "currency": { "type": "string", "pattern": "^[A-Z]{3}$" }
+      }
+    }
+  }
+}
