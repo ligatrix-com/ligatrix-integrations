@@ -5,6 +5,14 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-11-28
+
+### Fixed
+
+- Webhooks refused for a bad signature were stored in the dead-letter queue with no limit. A body over 64 KiB is now
+  kept as its size and SHA-256 only (`bodyOmitted`), and the queue holds at most 1,000 entries, dropping resolved
+  entries first and then the oldest, with a `dropped` count. Both caps can be set on `createPipeline`. Tests added.
+
 ## [0.2.0] - 2026-11-28
 
 ### Fixed
