@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="656" viewBox="0 0 1280 656" role="img" aria-labelledby="title desc">
+  <title id="title">Signed webhooks from four sources, delivered once each, and the commands that show it</title>
+  <desc id="desc">Left: four sources, each with its own signature scheme, and the steps every webhook goes through to become one intake request. Right: the output of npm run example, with a retry, a duplicate dropped and a tampered webhook sent to the dead-letter queue.</desc>
+  <style>
+    .sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+    .mono { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; }
+    .h { font-size: 15px; font-weight: 600; fill: #0a2540; letter-spacing: .2px; }
+    .file { font-size: 15px; fill: #0a2540; }
+    .dir { font-size: 15px; fill: #533afd; font-weight: 600; }
+    .note { font-size: 13.5px; fill: #50617a; }
+    .key { font-size: 15px; fill: #0a2540; font-weight: 600; }
+    .t { font-size: 13.5px; fill: #c9d6ea; }
+    .p { fill: #7f8fa8; }
+    .ok { fill: #4ade80; }
+    .bad { fill: #f87171; }
+    .dim { fill: #7f8fa8; }
+    .w { fill: #ffffff; font-weight: 600; }
+  </style>
+  <rect width="1280" height="656" fill="#f6f9fc"/>
+
+  <!-- what it does -->
+  <rect x="32" y="32" width="480" height="592" rx="12" fill="#ffffff" stroke="#e3e8ee"/>
+  <text x="60" y="72" class="sans h">Four sources, one request each</text>
+  <text x="60" y="94" class="sans note">Every webhook signed, deduped and retried, or kept.</text>
+  <line x1="60" y1="114" x2="484" y2="114" stroke="#e3e8ee"/>
+  <text x="60" y="144" class="sans note">Sources, each with its own HMAC-SHA256 scheme</text>
+  <g class="mono">
+    <text x="60" y="176" class="dir">crm</text>
+    <text x="60" y="208" class="dir">helpdesk</text>
+    <text x="60" y="240" class="dir">payments</text>
+    <text x="60" y="272" class="dir">forms</text>
+  </g>
+  <g class="sans note">
+    <text x="196" y="176">t=…,v1=… over time and body</text>
+    <text x="196" y="208">sha256= over the body alone</text>
+    <text x="196" y="240">one v1 signature per key held</text>
+    <text x="196" y="272">base64 over time and body</text>
+  </g>
+  <line x1="60" y1="288" x2="484" y2="288" stroke="#e3e8ee" stroke-dasharray="4 4"/>
+  <text x="60" y="314" class="sans note">What every webhook goes through</text>
+  <g class="mono">
+    <text x="60" y="342" class="key">verify</text>
+    <text x="60" y="374" class="key">normalise</text>
+    <text x="60" y="406" class="key">dedupe</text>
+    <text x="60" y="438" class="key">deliver</text>
+    <text x="60" y="470" class="key">dead-letter</text>
+  </g>
+  <g class="sans note">
+    <text x="196" y="342">signature, replay window, rotation</text>
+    <text x="196" y="374">one shape, checked by schema</text>
+    <text x="196" y="406">key source:id, delivered once</text>
+    <text x="196" y="438">retry 5xx, 429; backoff, jitter</text>
+    <text x="196" y="470">the reason kept, then replayed</text>
+  </g>
+  <line x1="60" y1="502" x2="484" y2="502" stroke="#e3e8ee" stroke-dasharray="4 4"/>
+  <text x="60" y="532" class="mono dir">POST /api/requests</text>
+  <text x="60" y="556" class="sans note">the portal's intake API: bearer token, Idempotency-Key,</text>
+  <text x="60" y="576" class="sans note">201 new, 200 duplicate, 400 invalid, 401 refused</text>
+
+  <!-- the run -->
+  <rect x="544" y="32" width="704" height="592" rx="12" fill="#0a2540"/>
+  <circle cx="572" cy="58" r="5" fill="#3c5172"/>
+  <circle cx="590" cy="58" r="5" fill="#3c5172"/>
+  <circle cx="608" cy="58" r="5" fill="#3c5172"/>
+  <g class="mono t">
+    <text x="572" y="104"><tspan class="dim">#&#160;The&#160;portal&#160;here&#160;is&#160;the&#160;in-repo&#160;intake&#160;receiver.</tspan></text>
+    <text x="572" y="126"><tspan class="dim">#&#160;It&#160;answers&#160;503&#160;once,&#160;for&#160;payments:pevt-883,&#160;to&#160;show&#160;a&#160;retry.</tspan></text>
+    <text x="572" y="160"><tspan class="p">$ </tspan><tspan class="w">integrations&#160;replay</tspan>&#160;webhooks</text>
+    <text x="572" y="182">&#160;&#160;<tspan class="ok">✓</tspan>&#160;crm:evt-7731&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;purchase&#160;delivered&#160;as&#160;REQ-0001</text>
+    <text x="572" y="204">&#160;&#160;<tspan class="ok">✓</tspan>&#160;crm:evt-7740&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;access&#160;&#160;&#160;delivered&#160;as&#160;REQ-0002</text>
+    <text x="572" y="226">&#160;&#160;<tspan class="ok">✓</tspan>&#160;helpdesk:hd-90311&#160;&#160;&#160;support&#160;&#160;delivered&#160;as&#160;REQ-0003</text>
+    <text x="572" y="248">&#160;&#160;<tspan class="dim">-&#160;helpdesk:hd-90311&#160;&#160;&#160;support&#160;&#160;duplicate&#160;dropped,&#160;already&#160;REQ-0003</tspan></text>
+    <text x="572" y="270">&#160;&#160;<tspan class="ok">✓</tspan>&#160;payments:pevt-883&#160;&#160;&#160;refund&#160;&#160;&#160;delivered&#160;as&#160;REQ-0004&#160;(retried&#160;after&#160;503)</text>
+    <text x="572" y="292">&#160;&#160;<tspan class="ok">✓</tspan>&#160;forms:sub-551&#160;&#160;&#160;&#160;&#160;&#160;&#160;change&#160;&#160;&#160;delivered&#160;as&#160;REQ-0005</text>
+    <text x="572" y="314">&#160;&#160;<tspan class="bad">✗</tspan>&#160;forms&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;refused&#160;&#160;signature&#160;does&#160;not&#160;match&#160;-&gt;&#160;DLQ-0001</text>
+    <text x="572" y="336">&#160;&#160;<tspan class="dim">·&#160;crm&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;ignored&#160;&#160;contact.updated&#160;is&#160;not&#160;used</tspan></text>
+    <text x="572" y="370">8&#160;webhooks:&#160;5&#160;delivered,&#160;1&#160;duplicate&#160;dropped,&#160;1&#160;ignored,&#160;1&#160;dead-lettered</text>
+    <text x="572" y="404"><tspan class="p">$ </tspan><tspan class="w">integrations&#160;dlq</tspan>&#160;list</text>
+    <text x="572" y="426">DLQ-0001&#160;&#160;<tspan class="bad">open</tspan>&#160;&#160;verify&#160;&#160;&#160;&#160;forms&#160;&#160;&#160;&#160;&#160;signature&#160;does&#160;not&#160;match</text>
+    <text x="572" y="448">1&#160;open&#160;entry&#160;in&#160;the&#160;dead-letter&#160;queue</text>
+    <text x="572" y="482"><tspan class="dim">#&#160;Replaying&#160;it&#160;changes&#160;nothing:&#160;the&#160;body&#160;still&#160;does&#160;not&#160;match&#160;its&#160;signature.</tspan></text>
+    <text x="572" y="516"><tspan class="p">$ </tspan><tspan class="w">integrations&#160;dlq</tspan>&#160;replay&#160;DLQ-0001</text>
+    <text x="572" y="538"><tspan class="bad">✗</tspan>&#160;DLQ-0001&#160;still&#160;refused:&#160;signature&#160;does&#160;not&#160;match</text>
+    <text x="572" y="572"><tspan class="ok">Every&#160;step&#160;did&#160;what&#160;it&#160;should.</tspan></text>
+  </g>
+  <text x="572" y="604" class="sans" font-size="13.5" fill="#7f8fa8">Output of npm run example, copied from a run. CI runs it on every push.</text>
+</svg>

@@ -1,0 +1,31 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.1.0] - 2026-11-28
+
+### Added
+
+- One validated event shape, published as JSON Schemas in `schemas/`: the event, the webhook record, the dead-letter
+  entry, one payload schema per source, and the portal's intake request, byte-identical to the contract's copy.
+- A JSON Schema validator for the keywords these schemas use, which refuses any keyword, format or type it does not
+  implement.
+- Signature checks for four sources, one scheme each: a timestamped header with a version prefix (a CRM), HMAC over the
+  body alone with the time read from the signed body (a helpdesk), several base64 signatures over an id, a timestamp and
+  the body (a payment provider), and a base64 signature over a timestamp and the body (a form tool). Each has a replay
+  window in both directions and accepts the previous key during a rotation; every comparison is constant-time.
+- Normalisers from each source's payload to an intake request, with money in integer cents by string arithmetic.
+- An idempotency store and a dead-letter queue on JSON files written atomically under a lock file, safe across processes.
+- Delivery to the portal's intake API with the `Idempotency-Key` header, retrying 5xx, 429 and network errors with
+  exponential backoff and jitter and honouring `Retry-After`; any other 4xx is final. The clock, the random source and
+  `fetch` can be injected.
+- `integrations replay`, `listen`, `verify`, `dlq list | show | replay`, `sign`, `validate` and `schemas`.
+- An intake receiver that implements the portal's intake API, for the example and the tests.
+- `examples/corvane-webhooks`: eight signed webhooks for a fictional distributor, and `npm run example`, which replays them
+  end to end into the receiver (or a real portal with `PORTAL_URL` and `PORTAL_INTAKE_TOKEN`), run in CI.
+- Hand-written types in `src/index.d.ts`.
+
+[0.1.0]: https://github.com/ligatrix-com/ligatrix-integrations/releases/tag/v0.1.0
