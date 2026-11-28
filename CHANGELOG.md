@@ -5,6 +5,18 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.5] - 2026-11-28
+
+### Fixed
+
+- Three ways a dead-letter entry could still grow with what was sent are closed: a replay kept the portal's whole
+  answer in its outcome, an entry kept every replay ever made, and a recorded webhook's `receivedAt` was copied whole
+  into the entry. Each replay now keeps at most 500 characters of its outcome, an entry keeps its latest 10 replays
+  (`replaysDropped` counts the rest), and a `receivedAt` is kept only when it is a date of at most 35 characters. The
+  webhook, event and dead-letter schemas say the same. The README states the largest entry (100 KiB as written) and a
+  test builds it.
+- Each guard added in 0.2.4 and here now has its own test, which fails when that guard alone is removed.
+
 ## [0.2.4] - 2026-11-28
 
 ### Fixed
