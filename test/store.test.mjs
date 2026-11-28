@@ -172,3 +172,19 @@ test("a replay keeps at most 500 characters of its outcome, and an entry keeps i
   assert.equal(entry.replaysDropped, 50);
   assert.equal(entry.replays.at(-1).outcome, "still refused 58");
 });
+
+test("an entry over 68 KiB as written keeps its event's or webhook's size and SHA-256 instead of the thing itself", async () => {
+  const queue = new DeadLetterQueue(await tempDir());
+  const base = { reason: "portal answered 503", source: "crm", receivedAt: "2026-11-24T09:00:00Z", failedAt: "2026-11-24T09:00:01Z", attempts: 3 };
+  const big = await queue.add({ ...base, stage: "deliver", event: { id: "crm:evt-1", note: "\u0001".repeat(20_000) } });
+  assert.equal(big.event, undefined);
+  assert.match(big.eventOmitted.sha256, /^[0-9a-f]{64}$/);
+  assert.ok(big.eventOmitted.bytes > 68 * 1024);
+  const hook = await queue.add({ ...base, stage: "verify", webhook: { source: "crm", receivedAt: base.receivedAt, headers: {}, body: "\u0001".repeat(20_000) } });
+  assert.equal(hook.webhook, undefined);
+  assert.equal(hook.bodyOmitted.bytes, 20_000);
+  for (const entry of [big, hook]) assert.ok(Buffer.byteLength(JSON.stringify(await queue.get(entry.id))) <= 68 * 1024);
+  const small = await queue.add({ ...base, stage: "deliver", event: { id: "crm:evt-2" } });
+  assert.deepEqual(small.event, { id: "crm:evt-2" });
+});
+

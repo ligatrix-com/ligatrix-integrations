@@ -16,7 +16,7 @@ const KEYWORDS = new Set([
 const TYPES = new Set(["object", "array", "string", "integer", "number", "boolean", "null"]);
 const FORMATS = new Set(["date-time"]);
 
-const RFC3339 = /^(\d{4})-(\d{2})-(\d{2})[Tt](\d{2}):(\d{2}):(\d{2})(\.\d+)?([Zz]|([+-])(\d{2}):(\d{2}))$/;
+const RFC3339 = /^(\d{4})-(\d{2})-(\d{2})[Tt](\d{2}):(\d{2}):(\d{2})(\.\d{1,9})?([Zz]|([+-])(\d{2}):(\d{2}))$/;
 
 /** True when `text` is an RFC 3339 date-time with a real calendar date and time. */
 export function isDateTime(text) {

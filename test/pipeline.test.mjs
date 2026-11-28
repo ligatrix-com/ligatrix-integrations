@@ -319,6 +319,26 @@ test("the largest entry the queue can hold is under 100 KiB as written: a webhoo
   assert.ok(bytes <= 100 * 1024, `the entry is ${bytes} bytes`);
 });
 
+test("a failed delivery whose event is too large to keep is refused on replay, never sent half", async () => {
+  const { pipeline, calls } = await makePipeline([503]);
+  const { id } = await pipeline.deadLetters.add({ stage: "deliver", reason: "portal answered 503", source: "crm", receivedAt: "2026-11-24T09:00:00Z", failedAt: "2026-11-24T09:00:01Z", attempts: 3, event: { id: "crm:evt-1", note: "\u0001".repeat(20_000) } });
+  const before = calls.length;
+  const again = await pipeline.replay(id);
+  assert.equal(again.result, "refused");
+  assert.match(again.reason, /event was too large to keep/);
+  assert.equal(calls.length, before, "nothing was sent to the portal");
+});
+
+test("a signed webhook whose date carries a long fraction is refused before it reaches the request", async () => {
+  const { pipeline } = await makePipeline([503]);
+  const forms = payload("forms");
+  const result = await pipeline.handle(signed("forms", { data: { ...forms, submittedAt: `2026-11-24T09:00:00.${"1".repeat(1_000_000)}Z` } }));
+  assert.equal(result.result, "dead-lettered");
+  assert.notEqual(result.stage, "deliver");
+  const entry = await pipeline.deadLetters.get(result.deadLetterId);
+  assert.ok(Buffer.byteLength(JSON.stringify(entry)) <= 68 * 1024, "the entry stays small");
+});
+
 test("the dead-letter queue keeps at most its cap, dropping resolved entries first and counting what it drops", async () => {
   const { pipeline } = await makePipeline([201], { deadLetterMaxEntries: 3 });
   const flood = (n) => pipeline.handle({ source: "crm", receivedAt: new Date(T0 * 1000).toISOString(), headers: {}, body: `junk ${n}` });

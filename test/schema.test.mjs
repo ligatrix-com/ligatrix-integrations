@@ -181,3 +181,10 @@ test("the event schema refers to the intake request by its $id", async () => {
   assert.deepEqual(paths(validate("event", { ...event, request: { ...valid(), title: "x" } })), ["/request/title"]);
   assert.deepEqual(paths(validate("event", { ...event, signature: { ...event.signature, scheme: "none" } })), ["/signature/scheme"]);
 });
+
+test("isDateTime takes a fraction of at most nine digits, so a date cannot carry a field of any length", () => {
+  assert.equal(isDateTime("2026-11-24T09:00:00.123456789Z"), true);
+  assert.equal(isDateTime("2026-11-24T09:00:00.1234567890Z"), false);
+  assert.equal(isDateTime(`2026-11-24T09:00:00.${"1".repeat(1_000_000)}Z`), false);
+});
+

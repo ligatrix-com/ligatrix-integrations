@@ -89,11 +89,13 @@ at most 1,000 entries (`DEAD_LETTER_MAX_ENTRIES`, set with `deadLetterMaxEntries
 the oldest resolved entries are removed first, then the oldest open ones, and the file's `dropped` count says how many
 went. Both flags work on `replay`, `listen` and `dlq`. Nothing else in an entry grows with what is sent: its reason is cut
 to 500 characters (`DEAD_LETTER_MAX_REASON`), a recorded `receivedAt` is kept only when it is a date of at most 35
-characters, and each replay keeps at most 500 characters of what happened, with only the latest 10 replays kept (the
-entry's `replaysDropped` counts the rest). At the defaults an entry is therefore at most 100 KiB as written, even with
-every character escaped to six bytes, and the file stays near 100 MB at its largest; the tests build that largest entry
-and fill the queue, and check both in bytes. An entry for a failed delivery holds the normalised
-event instead of the webhook, which the intake schema already bounds.
+characters, a date's fraction of a second has at most nine digits, and each replay keeps at most 500 characters of what
+happened, with only the latest 10 replays kept (the entry's `replaysDropped` counts the rest). Whatever is in it, an entry
+is measured as written when it is added: past 68 KiB (`DEAD_LETTER_MAX_ENTRY_BYTES`) its webhook or event is replaced by
+its size and SHA-256 (`bodyOmitted`, `eventOmitted`), and such an entry is refused on replay instead of sent half. At the
+defaults an entry is therefore at most 100 KiB as written, its replays included, and the file stays near 100 MB at its
+largest; the tests build that largest entry and fill the queue, and check both in bytes. An entry for a failed delivery
+holds the normalised event instead of the webhook.
 
 ### `integrations dlq list [--all] [--json]`, `dlq show <id>`, `dlq replay <id>... | --all`
 
@@ -221,7 +223,7 @@ npm test
 npm run lint
 ```
 
-188 tests on `node:test`: for each of the four sources, a fresh signature, the edge of the window, too old, from the future,
+192 tests on `node:test`: for each of the four sources, a fresh signature, the edge of the window, too old, from the future,
 a tampered body, a wrong secret, a rotated key, a missing header and header names in any case; malformed headers per scheme;
 the schemas and the byte-for-byte copy of the intake schema; the atomic store across four processes; delivery and retry
 under a fake clock (503, 429 with `Retry-After`, network errors, a timeout, every final 4xx, exhausted attempts); the receiver

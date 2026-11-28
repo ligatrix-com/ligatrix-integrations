@@ -123,7 +123,9 @@ export function createPipeline({ storeDir, sources = {}, portal = {}, retry, fet
     if (!entry) return { result: "missing", deadLetterId: id };
     if (entry.status === "resolved") return { result: "already-resolved", deadLetterId: id };
     let outcome;
-    if (entry.stage === "deliver") {
+    if (entry.stage === "deliver" && !entry.event) {
+      outcome = { result: "refused", stage: entry.stage, reason: "the event was too large to keep, so the entry cannot be tried again" };
+    } else if (entry.stage === "deliver") {
       outcome = await deliverEvent(entry.event);
     } else if (!entry.webhook) {
       outcome = { result: "refused", stage: entry.stage, reason: entry.bodyOmitted ? "the body was too large to keep, so the entry cannot be tried again" : "the entry holds no valid webhook to try again" };

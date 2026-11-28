@@ -4,7 +4,7 @@
 // so a reader sees the old file or the new one, never half of one, and two
 // processes sharing a folder never lose each other's writes.
 
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { mkdir, open, readFile, rename, rm, stat, unlink } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
@@ -168,6 +168,18 @@ export class IdempotencyStore {
 /** The most entries the dead-letter queue keeps. */
 export const DEAD_LETTER_MAX_ENTRIES = 1000;
 
+/**
+ * The most bytes an entry may take as written when it is added. Past that, the webhook or event it holds is
+ * replaced by its size and SHA-256, so no field, however it got there, can make an entry large.
+ */
+export const DEAD_LETTER_MAX_ENTRY_BYTES = 68 * 1024;
+
+// An event is measured as the JSON it would be written as; a webhook's body as the raw text it arrived as.
+const omitted = (value) => {
+  const text = typeof value === "string" ? value : JSON.stringify(value);
+  return { bytes: Buffer.byteLength(text), sha256: createHash("sha256").update(text).digest("hex") };
+};
+
 /** The most replays an entry keeps (the latest), and the longest outcome each keeps, in characters. */
 export const DEAD_LETTER_MAX_REPLAYS = 10;
 export const DEAD_LETTER_MAX_OUTCOME = 500;
@@ -194,6 +206,16 @@ export class DeadLetterQueue {
   add(fields) {
     return this.file.update((data) => {
       const entry = { id: `DLQ-${String(data.next).padStart(4, "0")}`, status: "open", replays: [], ...fields };
+      if (Buffer.byteLength(JSON.stringify(entry)) > DEAD_LETTER_MAX_ENTRY_BYTES) {
+        if (entry.event !== undefined) {
+          entry.eventOmitted = omitted(entry.event);
+          delete entry.event;
+        }
+        if (entry.webhook !== undefined) {
+          entry.bodyOmitted = omitted(entry.webhook.body);
+          delete entry.webhook;
+        }
+      }
       data.next += 1;
       data.entries.push(entry);
       while (data.entries.length > this.maxEntries) {

@@ -28,6 +28,16 @@
         "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
       }
     },
+    "eventOmitted": {
+      "description": "The event was too large to keep and is not kept: its size in bytes and SHA-256.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bytes", "sha256"],
+      "properties": {
+        "bytes": { "type": "integer", "minimum": 1 },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
     "event": { "$ref": "https://github.com/ligatrix-com/ligatrix-integrations/schemas/event.schema.json" },
     "replaysDropped": { "description": "Older replays removed to keep only the latest 10.", "type": "integer", "minimum": 1 },
     "replays": {
