@@ -230,7 +230,7 @@ One example company, Corvane Supply Co., runs through six systems that work toge
 Releases follow [Semantic Versioning](https://semver.org). While the version is 0.x, a minor release may change the
 command-line output or the programmatic API; every change is listed in the [changelog](CHANGELOG.md). The schemas carry
 their `$id`, and a change to the shape of an event or of the intake request is a change to the schema first. The latest
-0.1.x release is supported; report security problems as described in [SECURITY.md](SECURITY.md).
+0.2.x release is supported; report security problems as described in [SECURITY.md](SECURITY.md).
 
 ## Licence
 

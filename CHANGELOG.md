@@ -5,6 +5,21 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-11-28
+
+### Fixed
+
+- The listener and the intake receiver no longer read an over-limit body to its end. They read on, dropping the bytes,
+  for as many bytes again as the limit, so a sender a little over still gets its answer; past twice the limit they
+  answer, stop reading and close the connection, so a sender cannot hold one open by streaming without end. A test
+  streams 64 MB at each (173 tests, from 171).
+- The README says a signature is checked before the body is parsed, not before it is read, and CONTRIBUTING uses English
+  quotation marks.
+
+### Added
+
+- A "Part of six" section in the README, linking the other five systems that share the Corvane example.
+
 ## [0.1.0] - 2026-11-28
 
 ### Added
@@ -28,4 +43,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   end to end into the receiver (or a real portal with `PORTAL_URL` and `PORTAL_INTAKE_TOKEN`), run in CI.
 - Hand-written types in `src/index.d.ts`.
 
+[0.2.0]: https://github.com/ligatrix-com/ligatrix-integrations/releases/tag/v0.2.0
 [0.1.0]: https://github.com/ligatrix-com/ligatrix-integrations/releases/tag/v0.1.0
