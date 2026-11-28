@@ -1,0 +1,37 @@
+{
+  "name": "@ligatrix/integrations",
+  "version": "0.1.0",
+  "description": "Webhooks, CRM and helpdesk events in one validated shape: signed, deduped and retried.",
+  "keywords": ["webhooks", "hmac", "signature", "idempotency", "retry", "dead-letter-queue", "json-schema", "cli"],
+  "type": "module",
+  "license": "MIT",
+  "author": "Ligatrix LLC <info@ligatrix.com>",
+  "homepage": "https://github.com/ligatrix-com/ligatrix-integrations#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ligatrix-com/ligatrix-integrations.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ligatrix-com/ligatrix-integrations/issues"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "integrations": "bin/integrations.mjs"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.mjs"
+    },
+    "./schemas/*": "./schemas/*"
+  },
+  "types": "./src/index.d.ts",
+  "files": ["bin", "src", "schemas", "examples", "README.md", "LICENSE", "CHANGELOG.md"],
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "lint": "node scripts/lint.mjs",
+    "example": "node scripts/example.mjs"
+  }
+}
