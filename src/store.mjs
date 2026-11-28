@@ -168,6 +168,15 @@ export class IdempotencyStore {
 /** The most entries the dead-letter queue keeps. */
 export const DEAD_LETTER_MAX_ENTRIES = 1000;
 
+/** The most replays an entry keeps (the latest), and the longest outcome each keeps, in characters. */
+export const DEAD_LETTER_MAX_REPLAYS = 10;
+export const DEAD_LETTER_MAX_OUTCOME = 500;
+
+const cut = (text, max) => {
+  const points = [...text];
+  return points.length <= max ? text : `${points.slice(0, max - 1).join("")}…`;
+};
+
 /**
  * The dead-letter queue: numbered entries, opened by a failure, resolved by a replay.
  * It holds at most `maxEntries`. When an entry is added past that, the oldest resolved
@@ -211,7 +220,13 @@ export class DeadLetterQueue {
     return this.file.update((data) => {
       const entry = data.entries.find((item) => item.id === id);
       if (!entry) throw new Error(`no dead-letter entry ${id}`);
-      entry.replays.push({ at: at.toISOString(), outcome });
+      // What the portal answered is quoted in the outcome: cut it, and keep only the latest replays,
+      // so replaying an entry again and again cannot grow the file.
+      entry.replays.push({ at: at.toISOString(), outcome: cut(String(outcome), DEAD_LETTER_MAX_OUTCOME) });
+      if (entry.replays.length > DEAD_LETTER_MAX_REPLAYS) {
+        entry.replaysDropped = (entry.replaysDropped ?? 0) + entry.replays.length - DEAD_LETTER_MAX_REPLAYS;
+        entry.replays.splice(0, entry.replays.length - DEAD_LETTER_MAX_REPLAYS);
+      }
       if (resolved) entry.status = "resolved";
       return entry;
     });

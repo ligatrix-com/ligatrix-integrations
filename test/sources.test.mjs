@@ -165,3 +165,10 @@ test("whatever id a source sends, the externalId matches the contract's pattern"
     assert.equal(validate("intake-request", { externalId, source: "crm", type: "support", title: "abc", requester: { role: "Buyer" }, occurredAt: iso(T0) }).ok, true, raw);
   }
 });
+
+test("toCents quotes at most 32 characters of an amount it refuses", () => {
+  for (const text of ["1".repeat(100_000), `x${"9".repeat(100_000)}`]) {
+    assert.throws(() => toCents(text), (error) => error instanceof NormaliseError && error.message.length < 120);
+  }
+});
+

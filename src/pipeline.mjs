@@ -13,6 +13,8 @@ import { DeadLetterQueue, IdempotencyStore } from "./store.mjs";
 /** The largest a webhook may be, in bytes of the JSON written to the file, for the dead-letter queue to keep it whole. */
 export const DEAD_LETTER_MAX_BODY_BYTES = 64 * 1024;
 
+const isShortDate = (value) => typeof value === "string" && value.length <= 35 && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?(Z|[+-]\d{2}:\d{2})$/.test(value) && !Number.isNaN(Date.parse(value));
+
 /** The longest reason, in characters, a dead-letter entry keeps; a longer one is cut and ends in « … ». */
 export const DEAD_LETTER_MAX_REASON = 500;
 
@@ -86,7 +88,8 @@ export function createPipeline({ storeDir, sources = {}, portal = {}, retry, fet
         stage: received.stage,
         reason: received.reason,
         source: typeof webhook.source === "string" && /^[a-z][a-z0-9-]{1,31}$/.test(webhook.source) ? webhook.source : "unknown",
-        receivedAt: webhook.receivedAt ?? now().toISOString(),
+        // A recorded file's receivedAt is kept only when it is a short date; otherwise the entry says when it arrived here.
+        receivedAt: isShortDate(webhook.receivedAt) ? webhook.receivedAt : now().toISOString(),
         attempts: 0,
         // a record that is not a valid webhook is described by the reason, not kept
         ...(received.code === "bad-webhook" ? {} : capped(webhook, deadLetterMaxBodyBytes)),
@@ -101,7 +104,7 @@ export function createPipeline({ storeDir, sources = {}, portal = {}, retry, fet
       reason: outcome.reason,
       source: event.source,
       externalId: event.id,
-      receivedAt: event.receivedAt,
+      receivedAt: isShortDate(event.receivedAt) ? event.receivedAt : now().toISOString(),
       attempts: outcome.attempts,
       ...(outcome.lastStatus ? { lastStatus: outcome.lastStatus } : {}),
       event,

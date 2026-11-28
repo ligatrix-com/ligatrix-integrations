@@ -10,10 +10,10 @@
     "id": { "type": "string", "pattern": "^DLQ-[0-9]{4,}$" },
     "status": { "type": "string", "enum": ["open", "resolved"] },
     "stage": { "description": "Where it stopped: the signature check, the normaliser, or delivery.", "type": "string", "enum": ["verify", "normalise", "deliver"] },
-    "reason": { "type": "string", "minLength": 1, "maxLength": 2000 },
+    "reason": { "type": "string", "minLength": 1, "maxLength": 500 },
     "source": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,31}$" },
     "externalId": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,31}:[A-Za-z0-9._-]{1,128}$" },
-    "receivedAt": { "type": "string", "format": "date-time" },
+    "receivedAt": { "type": "string", "format": "date-time", "maxLength": 35 },
     "failedAt": { "type": "string", "format": "date-time" },
     "attempts": { "description": "Delivery attempts made; 0 when it never reached delivery.", "type": "integer", "minimum": 0 },
     "lastStatus": { "description": "The last HTTP status the portal answered, when it answered.", "type": "integer", "minimum": 100, "maximum": 599 },
@@ -29,15 +29,17 @@
       }
     },
     "event": { "$ref": "https://github.com/ligatrix-com/ligatrix-integrations/schemas/event.schema.json" },
+    "replaysDropped": { "description": "Older replays removed to keep only the latest 10.", "type": "integer", "minimum": 1 },
     "replays": {
       "type": "array",
+      "maxItems": 10,
       "items": {
         "type": "object",
         "additionalProperties": false,
         "required": ["at", "outcome"],
         "properties": {
           "at": { "type": "string", "format": "date-time" },
-          "outcome": { "type": "string", "maxLength": 2000 }
+          "outcome": { "type": "string", "maxLength": 500 }
         }
       }
     }

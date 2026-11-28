@@ -281,6 +281,44 @@ test("a signed webhook with a very long value is refused with a short reason, so
   }
 });
 
+test("a recorded webhook's receivedAt is kept only when it is a short date, so it cannot grow an entry", async () => {
+  const { pipeline } = await makePipeline([201]);
+  for (const receivedAt of [`2026-11-24T09:00:00.${"1".repeat(1_000_000)}Z`, "x".repeat(1_000_000)]) {
+    const result = await pipeline.handle({ source: "crm", receivedAt, headers: {}, body: "{}" });
+    assert.equal(result.result, "dead-lettered");
+    const entry = await pipeline.deadLetters.get(result.deadLetterId);
+    assert.ok(entry.receivedAt.length <= 35, `receivedAt is ${entry.receivedAt.length} characters`);
+  }
+});
+
+test("a delivery failure keeps at most 500 characters of the portal's answer in its reason", async () => {
+  const errors = Array.from({ length: 5 }, (_, n) => ({ path: `/f${n}`, message: "y".repeat(100_000) }));
+  const { pipeline } = await makePipeline([{ status: 422, body: { errors } }]);
+  const result = await pipeline.handle(signed("crm"));
+  assert.equal(result.result, "dead-lettered");
+  const entry = await pipeline.deadLetters.get(result.deadLetterId);
+  assert.ok([...entry.reason].length <= 500, `reason is ${entry.reason.length} characters`);
+});
+
+test("the forms schema refuses an amount longer than 24 characters before it is read", async () => {
+  const { pipeline } = await makePipeline([201]);
+  const forms = payload("forms");
+  const result = await pipeline.handle(signed("forms", { data: { ...forms, answers: { ...forms.answers, amount: `1${",000".repeat(6)}` } } }));
+  assert.equal(result.code, "bad-payload");
+});
+
+test("the largest entry the queue can hold is under 100 KiB as written: a webhook at the cap and ten replays of control characters", async () => {
+  const { pipeline } = await makePipeline([201]);
+  const at = new Date(T0 * 1000).toISOString();
+  const shell = Buffer.byteLength(JSON.stringify({ source: "crm", receivedAt: at, headers: {}, body: "" }));
+  const result = await pipeline.handle({ source: "crm", receivedAt: at, headers: {}, body: "\u0001".repeat(Math.floor((64 * 1024 - shell) / 6)) });
+  assert.equal((await pipeline.deadLetters.get(result.deadLetterId)).bodyOmitted, undefined, "the webhook is kept whole");
+  for (let n = 0; n < 12; n += 1) await pipeline.deadLetters.recordReplay(result.deadLetterId, { outcome: "\u0001".repeat(10_000) });
+  const entry = await pipeline.deadLetters.get(result.deadLetterId);
+  const bytes = Buffer.byteLength(JSON.stringify(entry));
+  assert.ok(bytes <= 100 * 1024, `the entry is ${bytes} bytes`);
+});
+
 test("the dead-letter queue keeps at most its cap, dropping resolved entries first and counting what it drops", async () => {
   const { pipeline } = await makePipeline([201], { deadLetterMaxEntries: 3 });
   const flood = (n) => pipeline.handle({ source: "crm", receivedAt: new Date(T0 * 1000).toISOString(), headers: {}, body: `junk ${n}` });

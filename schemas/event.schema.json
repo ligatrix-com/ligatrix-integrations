@@ -14,7 +14,7 @@
     },
     "source": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,31}$" },
     "sourceEvent": { "description": "The event type as the source named it, e.g. deal.won.", "type": "string", "minLength": 1, "maxLength": 128 },
-    "receivedAt": { "description": "When the webhook reached us, RFC 3339.", "type": "string", "format": "date-time" },
+    "receivedAt": { "description": "When the webhook reached us, RFC 3339.", "type": "string", "format": "date-time", "maxLength": 35 },
     "signature": {
       "type": "object",
       "additionalProperties": false,

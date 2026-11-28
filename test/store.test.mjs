@@ -159,3 +159,16 @@ test("concurrent dead-letter writes keep every entry and a unique id each", asyn
   assert.equal(new Set(ids).size, 40);
   assert.equal(ids.at(-1), "DLQ-0040");
 });
+
+test("a replay keeps at most 500 characters of its outcome, and an entry keeps its latest 10 replays", async () => {
+  const queue = new DeadLetterQueue(await tempDir());
+  const { id } = await queue.add({ stage: "deliver", reason: "portal answered 503", source: "crm", receivedAt: "2026-11-24T09:00:00Z", failedAt: "2026-11-24T09:00:01Z", attempts: 5 });
+  await queue.recordReplay(id, { outcome: `delivery failed again: ${"x".repeat(1_000_000)}` });
+  const once = await queue.get(id);
+  assert.equal([...once.replays[0].outcome].length, 500);
+  for (let n = 0; n < 59; n += 1) await queue.recordReplay(id, { outcome: `still refused ${n}` });
+  const entry = await queue.get(id);
+  assert.equal(entry.replays.length, 10);
+  assert.equal(entry.replaysDropped, 50);
+  assert.equal(entry.replays.at(-1).outcome, "still refused 58");
+});

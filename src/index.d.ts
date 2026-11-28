@@ -55,6 +55,8 @@ export interface DeadLetter {
   bodyOmitted?: { bytes: number; sha256: string };
   event?: IntegrationEvent;
   replays: { at: string; outcome: string }[];
+  /** Older replays removed to keep only the latest 10. */
+  replaysDropped?: number;
 }
 
 // ---------------------------------------------------------------- schemas
@@ -185,6 +187,8 @@ export class IdempotencyStore {
 }
 
 export const DEAD_LETTER_MAX_ENTRIES: number;
+export const DEAD_LETTER_MAX_REPLAYS: number;
+export const DEAD_LETTER_MAX_OUTCOME: number;
 export const DEAD_LETTER_MAX_BODY_BYTES: number;
 export const DEAD_LETTER_MAX_REASON: number;
 
