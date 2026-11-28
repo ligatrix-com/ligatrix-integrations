@@ -1,0 +1,11 @@
+{
+  "source": "payments",
+  "receivedAt": "2026-11-24T09:41:51Z",
+  "headers": {
+    "content-type": "application/json",
+    "webhook-id": "msg-5Q7Z1",
+    "webhook-timestamp": "1795513311",
+    "webhook-signature": "v1,HnuOSRGOYG9Stel7fJt+zC+jA8PojPqluYJeFH5N0Q8= v1,VkuQrjTOwA6U8vhVf6Q2TGSfqzQEMdbumuEoMr9EP1I="
+  },
+  "body": "{\"id\":\"pevt-883\",\"type\":\"refund.requested\",\"created\":1795513310,\"data\":{\"object\":{\"id\":\"rf-883\",\"amount\":12900,\"currency\":\"usd\",\"reason\":\"Demo data. Two cases short on delivery SO-10233.\",\"order\":\"SO-10233\",\"customerEmail\":\"accounts@customer-0031.example\"}}}"
+}

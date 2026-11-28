@@ -1,0 +1,15 @@
+{
+  "id": "evt-7731",
+  "type": "deal.won",
+  "createdAt": 1795510020,
+  "data": {
+    "deal": {
+      "id": "D-4471",
+      "name": "Pallet racking for the second warehouse",
+      "amount": "18450.00",
+      "currency": "USD",
+      "notes": "Demo data. Install in two phases; the customer wants phase one before the holiday stock arrives."
+    },
+    "owner": { "role": "Account manager (demo)", "email": "sales@corvane.example" }
+  }
+}

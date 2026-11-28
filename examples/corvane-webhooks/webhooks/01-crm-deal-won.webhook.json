@@ -1,0 +1,9 @@
+{
+  "source": "crm",
+  "receivedAt": "2026-11-24T08:47:01Z",
+  "headers": {
+    "content-type": "application/json",
+    "crm-signature": "t=1795510021,v1=4343db22751383ae038074c931ce9afe0c71a839510001509ff8780023cc71a7"
+  },
+  "body": "{\"id\":\"evt-7731\",\"type\":\"deal.won\",\"createdAt\":1795510020,\"data\":{\"deal\":{\"id\":\"D-4471\",\"name\":\"Pallet racking for the second warehouse\",\"amount\":\"18450.00\",\"currency\":\"USD\",\"notes\":\"Demo data. Install in two phases; the customer wants phase one before the holiday stock arrives.\"},\"owner\":{\"role\":\"Account manager (demo)\",\"email\":\"sales@corvane.example\"}}}"
+}

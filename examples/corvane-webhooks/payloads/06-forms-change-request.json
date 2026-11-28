@@ -1,0 +1,11 @@
+{
+  "submissionId": "sub-551",
+  "formId": "change-request",
+  "submittedAt": "2026-11-24T10:02:41Z",
+  "answers": {
+    "summary": "Move the Friday delivery window to 7 to 9 AM",
+    "details": "Demo data. The loading dock is shared with another tenant from 9 AM on Fridays.",
+    "role": "Warehouse manager (demo)",
+    "email": "warehouse@corvane.example"
+  }
+}

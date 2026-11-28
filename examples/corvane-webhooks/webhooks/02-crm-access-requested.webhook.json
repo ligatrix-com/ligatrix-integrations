@@ -1,0 +1,9 @@
+{
+  "source": "crm",
+  "receivedAt": "2026-11-24T09:02:31Z",
+  "headers": {
+    "content-type": "application/json",
+    "crm-signature": "t=1795510951,v1=f8bbc0255983e61fadcb0ceb7aaed534908f3c825f80e05187f5262a220e214f"
+  },
+  "body": "{\"id\":\"evt-7740\",\"type\":\"contact.access_requested\",\"createdAt\":1795510950,\"data\":{\"contact\":{\"id\":\"C-2210\",\"role\":\"Purchasing lead (demo)\",\"email\":\"buyer@customer-0007.example\",\"account\":\"customer account C-0007\"},\"access\":\"the ordering portal\"}}"
+}

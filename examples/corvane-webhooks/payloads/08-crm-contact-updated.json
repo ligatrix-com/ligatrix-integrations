@@ -1,0 +1,6 @@
+{
+  "id": "evt-7752",
+  "type": "contact.updated",
+  "createdAt": 1795516800,
+  "data": { "contact": { "id": "C-2210" } }
+}

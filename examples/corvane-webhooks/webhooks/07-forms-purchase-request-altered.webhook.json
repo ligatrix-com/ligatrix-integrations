@@ -1,0 +1,11 @@
+{
+  "source": "forms",
+  "receivedAt": "2026-11-24T10:20:14Z",
+  "headers": {
+    "content-type": "application/json",
+    "x-forms-timestamp": "1795515614",
+    "x-forms-signature": "RaFF1/pAOZ3qtJVjT4c0KJLixBnVz7l7WVi0dMuSm/Q="
+  },
+  "body": "{\"submissionId\":\"sub-552\",\"formId\":\"purchase-request\",\"submittedAt\":\"2026-11-24T10:20:13Z\",\"answers\":{\"summary\":\"Replacement stretch wrap, 40 rolls\",\"role\":\"Warehouse manager (demo)\",\"email\":\"warehouse@corvane.example\",\"amount\":\"9,240.50\",\"currency\":\"USD\"}}",
+  "note": "Demo of a refused webhook: the amount was changed after signing, so the signature no longer matches."
+}

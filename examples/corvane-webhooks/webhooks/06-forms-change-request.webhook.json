@@ -1,0 +1,10 @@
+{
+  "source": "forms",
+  "receivedAt": "2026-11-24T10:02:42Z",
+  "headers": {
+    "content-type": "application/json",
+    "x-forms-timestamp": "1795514562",
+    "x-forms-signature": "MLf5+PBRAHCtdfzaUOaQHJXnGLSa6BVFwyedFpzYc/Q="
+  },
+  "body": "{\"submissionId\":\"sub-551\",\"formId\":\"change-request\",\"submittedAt\":\"2026-11-24T10:02:41Z\",\"answers\":{\"summary\":\"Move the Friday delivery window to 7 to 9 AM\",\"details\":\"Demo data. The loading dock is shared with another tenant from 9 AM on Fridays.\",\"role\":\"Warehouse manager (demo)\",\"email\":\"warehouse@corvane.example\"}}"
+}

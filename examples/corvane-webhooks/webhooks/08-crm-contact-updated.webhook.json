@@ -1,0 +1,9 @@
+{
+  "source": "crm",
+  "receivedAt": "2026-11-24T10:40:01Z",
+  "headers": {
+    "content-type": "application/json",
+    "crm-signature": "t=1795516801,v1=5d96642df8bd232c7d20ea2cff53412d8c763b44b74a8dc49affa836a70b46b0"
+  },
+  "body": "{\"id\":\"evt-7752\",\"type\":\"contact.updated\",\"createdAt\":1795516800,\"data\":{\"contact\":{\"id\":\"C-2210\"}}}"
+}

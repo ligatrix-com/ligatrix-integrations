@@ -1,0 +1,12 @@
+{
+  "submissionId": "sub-552",
+  "formId": "purchase-request",
+  "submittedAt": "2026-11-24T10:20:13Z",
+  "answers": {
+    "summary": "Replacement stretch wrap, 40 rolls",
+    "role": "Warehouse manager (demo)",
+    "email": "warehouse@corvane.example",
+    "amount": "1,240.50",
+    "currency": "USD"
+  }
+}

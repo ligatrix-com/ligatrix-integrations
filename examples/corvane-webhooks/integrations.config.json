@@ -1,0 +1,10 @@
+{
+  "portal": { "url": "http://127.0.0.1:8080" },
+  "delivery": { "maxAttempts": 4, "baseDelayMs": 200, "maxDelayMs": 2000, "timeoutMs": 5000 },
+  "sources": {
+    "crm": { "secrets": ["demo-crm-key-2026-11-not-for-production", "demo-crm-key-2026-10-not-for-production"] },
+    "helpdesk": { "secrets": ["demo-helpdesk-key-not-for-production"] },
+    "payments": { "secrets": ["demo-payments-key-b-not-for-production", "demo-payments-key-a-not-for-production"] },
+    "forms": { "secrets": ["demo-forms-key-not-for-production"] }
+  }
+}

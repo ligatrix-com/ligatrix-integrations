@@ -1,0 +1,10 @@
+{
+  "source": "helpdesk",
+  "receivedAt": "2026-11-24T09:14:45Z",
+  "headers": {
+    "content-type": "application/json",
+    "x-helpdesk-signature": "sha256=9c1b7d6983fd86415a2bd7878ac2c7f10c35cc07e75742ab154ac998e087ad6d"
+  },
+  "body": "{\"id\":\"hd-90311\",\"event\":\"ticket.created\",\"sentAt\":\"2026-11-24T09:14:05Z\",\"ticket\":{\"number\":1042,\"subject\":\"Pallet of shrink wrap arrived damaged\",\"description\":\"Demo data. Delivery SO-10219 arrived with one pallet crushed on the corner; photos attached in the ticket.\",\"category\":\"damage\",\"requester\":{\"role\":\"Store manager (demo)\",\"email\":\"store-12@customer-0007.example\"},\"createdAt\":\"2026-11-24T09:14:02Z\"}}",
+  "note": "The helpdesk sent ticket 1042 again, byte for byte, after a timeout on its side."
+}

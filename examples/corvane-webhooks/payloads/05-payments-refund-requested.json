@@ -1,0 +1,15 @@
+{
+  "id": "pevt-883",
+  "type": "refund.requested",
+  "created": 1795513310,
+  "data": {
+    "object": {
+      "id": "rf-883",
+      "amount": 12900,
+      "currency": "usd",
+      "reason": "Demo data. Two cases short on delivery SO-10233.",
+      "order": "SO-10233",
+      "customerEmail": "accounts@customer-0031.example"
+    }
+  }
+}
