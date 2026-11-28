@@ -265,6 +265,22 @@ test("a webhook of many short headers just under the cap is kept, and the file s
   assert.ok(bytes <= 20 * (cap + 1024) + 1024, `file is ${bytes} bytes`);
 });
 
+test("a signed webhook with a very long value is refused with a short reason, so no entry grows with the input", async () => {
+  const { pipeline } = await makePipeline([201]);
+  const long = `1${",000".repeat(250_000)}`;
+  const forms = payload("forms");
+  const refused = await pipeline.handle(signed("forms", { data: { ...forms, answers: { ...forms.answers, amount: long } } }));
+  assert.equal(refused.result, "dead-lettered");
+  const crm = payload("crm");
+  const tooLarge = await pipeline.handle(signed("crm", { data: { ...crm, data: { ...crm.data, deal: { ...crm.data.deal, amount: "9".repeat(1_000_000) } } } }));
+  assert.equal(tooLarge.result, "dead-lettered");
+  for (const id of [refused.deadLetterId, tooLarge.deadLetterId]) {
+    const entry = await pipeline.deadLetters.get(id);
+    assert.ok([...entry.reason].length <= 500, `reason is ${entry.reason.length} characters`);
+    assert.ok(Buffer.byteLength(JSON.stringify(entry)) <= 64 * 1024 + 2048, "the entry stays within the cap");
+  }
+});
+
 test("the dead-letter queue keeps at most its cap, dropping resolved entries first and counting what it drops", async () => {
   const { pipeline } = await makePipeline([201], { deadLetterMaxEntries: 3 });
   const flood = (n) => pipeline.handle({ source: "crm", receivedAt: new Date(T0 * 1000).toISOString(), headers: {}, body: `junk ${n}` });

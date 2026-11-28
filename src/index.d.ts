@@ -186,6 +186,7 @@ export class IdempotencyStore {
 
 export const DEAD_LETTER_MAX_ENTRIES: number;
 export const DEAD_LETTER_MAX_BODY_BYTES: number;
+export const DEAD_LETTER_MAX_REASON: number;
 
 export class DeadLetterQueue {
   constructor(dir: string, options?: { maxEntries?: number });

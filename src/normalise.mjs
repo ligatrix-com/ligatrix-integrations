@@ -65,9 +65,9 @@ export function requester(role, address) {
 export function toCents(text) {
   const plain = String(text).trim().replace(/,/g, "");
   const m = /^([0-9]{1,12})(?:\.([0-9]{1,2}))?$/.exec(plain);
-  if (!m) throw new NormaliseError(`amount "${text}" is not a decimal number with at most 2 decimals`);
+  if (!m) throw new NormaliseError(`amount "${clip(String(text), 32)}" is not a decimal number with at most 2 decimals`);
   const cents = Number(m[1]) * 100 + Number((m[2] ?? "").padEnd(2, "0"));
-  if (!Number.isSafeInteger(cents) || cents > AMOUNT_MAX) throw new NormaliseError(`amount "${text}" is too large`);
+  if (!Number.isSafeInteger(cents) || cents > AMOUNT_MAX) throw new NormaliseError(`amount "${clip(String(text), 32)}" is too large`);
   return cents;
 }
 

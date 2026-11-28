@@ -87,9 +87,12 @@ bytes, so a 64 KiB body of them is over the cap. A larger webhook is not stored:
 body's size in bytes and its SHA-256, so it can be matched to the sender's own log, and it cannot be replayed. The queue holds
 at most 1,000 entries (`DEAD_LETTER_MAX_ENTRIES`, set with `deadLetterMaxEntries` or `--dead-letter-max-entries`). Past that,
 the oldest resolved entries are removed first, then the oldest open ones, and the file's `dropped` count says how many
-went. Both flags work on `replay`, `listen` and `dlq`. At the defaults the entries from refused webhooks hold at most 64 KiB
-each, so the file stays near 64 MB at its largest (a test checks it against entries times the cap); an entry for a failed
-delivery holds the event and is not covered by the body cap.
+went. Both flags work on `replay`, `listen` and `dlq`. An entry's reason is cut to 500 characters
+(`DEAD_LETTER_MAX_REASON`), so a value sent in the webhook cannot make it grow, and its other fields are short and fixed. At
+the defaults an entry from a refused webhook is therefore at most 68 KiB (the webhook's 64 KiB, the reason's 500 characters
+at up to six bytes each as written, and the fixed fields), and the file stays under 70 MB at its largest; the tests fill the
+queue and check its size in bytes. An entry for a failed delivery holds the normalised
+event instead of the webhook, which the intake schema already bounds.
 
 ### `integrations dlq list [--all] [--json]`, `dlq show <id>`, `dlq replay <id>... | --all`
 
@@ -217,7 +220,7 @@ npm test
 npm run lint
 ```
 
-181 tests on `node:test`: for each of the four sources, a fresh signature, the edge of the window, too old, from the future,
+182 tests on `node:test`: for each of the four sources, a fresh signature, the edge of the window, too old, from the future,
 a tampered body, a wrong secret, a rotated key, a missing header and header names in any case; malformed headers per scheme;
 the schemas and the byte-for-byte copy of the intake schema; the atomic store across four processes; delivery and retry
 under a fake clock (503, 429 with `Retry-After`, network errors, a timeout, every final 4xx, exhausted attempts); the receiver

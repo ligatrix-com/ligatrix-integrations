@@ -5,12 +5,16 @@
 // or check it.
 
 import { deliver as deliverRequest, systemClock } from "./deliver.mjs";
+import { clip } from "./normalise.mjs";
 import { receive } from "./receive.mjs";
 import { createHash } from "node:crypto";
 import { DeadLetterQueue, IdempotencyStore } from "./store.mjs";
 
 /** The largest a webhook may be, in bytes of the JSON written to the file, for the dead-letter queue to keep it whole. */
 export const DEAD_LETTER_MAX_BODY_BYTES = 64 * 1024;
+
+/** The longest reason, in characters, a dead-letter entry keeps; a longer one is cut and ends in « … ». */
+export const DEAD_LETTER_MAX_REASON = 500;
 
 // A webhook whose stored form is over the cap is not kept: the entry says how big its body was
 // and its SHA-256, so it can still be matched to the sender's own log. The cap is measured on
@@ -64,7 +68,9 @@ export function createPipeline({ storeDir, sources = {}, portal = {}, retry, fet
   }
 
   async function deadLetter(fields) {
-    const entry = await deadLetters.add({ ...fields, failedAt: now().toISOString() });
+    // The reason may quote what was sent; it is clipped, so no field of an entry grows with the input.
+    const reason = typeof fields.reason === "string" ? clip(fields.reason, DEAD_LETTER_MAX_REASON) : fields.reason;
+    const entry = await deadLetters.add({ ...fields, reason, failedAt: now().toISOString() });
     return entry;
   }
 
