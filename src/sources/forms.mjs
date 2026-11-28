@@ -21,7 +21,7 @@ export const forms = {
   scheme: timestampBase64("x-forms-timestamp", "x-forms-signature"),
   normalise(payload) {
     const type = Object.hasOwn(FORMS, payload.formId) ? FORMS[payload.formId] : undefined;
-    if (!type) return { sourceEvent: `form.${payload.formId}`, ignored: `the form ${payload.formId} does not become a request` };
+    if (!type) return { sourceEvent: `form.${payload.formId}`, ignored: `form ${payload.formId} is not used` };
     const a = payload.answers;
     const money = a.amount !== undefined;
     return {

@@ -5,7 +5,7 @@ import { readdir, readFile, stat } from "node:fs/promises";
 import { basename, join, relative, resolve } from "node:path";
 import { loadConfig, secretsVariable } from "./config.mjs";
 import { systemClock } from "./deliver.mjs";
-import { painter, plural, ordinal, useColour } from "./format.mjs";
+import { painter, plural, useColour } from "./format.mjs";
 import { createWebhookServer } from "./listen.mjs";
 import { createPipeline } from "./pipeline.mjs";
 import { receive } from "./receive.mjs";
@@ -215,23 +215,23 @@ const show = (ctx, file) => relative(ctx.cwd, file) || basename(file);
 function retryNote(outcome) {
   if (!outcome.attempts || outcome.attempts < 2) return "";
   const failed = outcome.history.slice(0, -1).map((h) => h.status ?? "no answer");
-  return ` on the ${ordinal(outcome.attempts)} attempt, after ${failed.join(", ")}`;
+  return ` (retried after ${failed.join(", ")})`;
 }
 
-/** One line per outcome, shared by replay and listen. */
-function describe(ctx, outcome, label) {
+/** One line per outcome, shared by replay and listen: what, which kind, what happened. */
+function describe(ctx, outcome) {
   const { paint } = ctx;
-  const id = (outcome.externalId ?? label).padEnd(19);
-  const type = (outcome.type ?? "").padEnd(9);
+  const id = (outcome.externalId ?? outcome.source ?? "?").padEnd(19);
+  const type = (outcome.type ?? "").padEnd(8);
   switch (outcome.result) {
     case "delivered":
-      return `  ${paint.green("✓")} ${id} ${type}delivered as ${outcome.requestId ?? "a request"}${outcome.duplicateAtPortal ? " (the portal already had it)" : ""}${retryNote(outcome)}`;
+      return `  ${paint.green("✓")} ${id} ${type} delivered as ${outcome.requestId ?? "a request"}${outcome.duplicateAtPortal ? ", the portal already had it" : ""}${retryNote(outcome)}`;
     case "duplicate":
-      return `  ${paint.dim("-")} ${id} ${type}duplicate dropped${outcome.requestId ? `, already ${outcome.requestId}` : ""}`;
+      return `  ${paint.dim("-")} ${id} ${type} duplicate dropped${outcome.requestId ? `, already ${outcome.requestId}` : ""}`;
     case "ignored":
-      return `  ${paint.dim("·")} ${id} ${"".padEnd(9)}ignored: ${outcome.reason}`;
+      return `  ${paint.dim("·")} ${id} ${"ignored".padEnd(8)} ${outcome.reason}`;
     default:
-      return `  ${paint.red("✗")} ${id} ${type}refused: ${outcome.reason} -> ${outcome.deadLetterId}`;
+      return `  ${paint.red("✗")} ${id} ${"refused".padEnd(8)} ${outcome.reason} -> ${outcome.deadLetterId}`;
   }
 }
 
@@ -246,7 +246,7 @@ async function replay(ctx, paths, options) {
     const windowFrom = typeof webhook?.receivedAt === "string" ? Date.parse(webhook.receivedAt) : NaN;
     const outcome = await pipeline.handle(webhook, { windowFrom: Number.isFinite(windowFrom) ? windowFrom : ctx.clock.now() });
     outcomes.push({ file: show(ctx, file), ...outcome });
-    if (!options.json) ctx.out(describe(ctx, outcome, `${outcome.source ?? "?"} (${basename(file)})`));
+    if (!options.json) ctx.out(describe(ctx, outcome));
   }
   const count = (result) => outcomes.filter((o) => o.result === result).length;
   const dead = count("dead-lettered");
@@ -398,7 +398,7 @@ async function listen(ctx, positionals, options) {
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new UsageError(`--port "${options.port}" is not a port number`);
   const config = await configFor(ctx, options);
   const pipeline = pipelineFor(ctx, config);
-  const server = createWebhookServer({ pipeline, clock: ctx.clock, onOutcome: (outcome) => ctx.out(describe(ctx, outcome, outcome.source ?? "?")) });
+  const server = createWebhookServer({ pipeline, clock: ctx.clock, onOutcome: (outcome) => ctx.out(describe(ctx, outcome)) });
   await new Promise((resolveListen, reject) => {
     server.once("error", reject);
     server.listen(port, options.host ?? "127.0.0.1", resolveListen);

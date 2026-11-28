@@ -13,7 +13,7 @@ export const helpdesk = {
   scheme: bodyHex("x-helpdesk-signature", "sentAt"),
   normalise(payload) {
     if (payload.event !== "ticket.created") {
-      return { sourceEvent: payload.event, ignored: `the ${payload.event} event does not become a request` };
+      return { sourceEvent: payload.event, ignored: `${payload.event} is not used` };
     }
     const { ticket } = payload;
     const refund = ticket.category === "refund";

@@ -107,7 +107,7 @@ function finish(matched, signedAt, options) {
   if (matched === -1) return fail(FAILURE.MISMATCH, "signature does not match");
   const window = checkWindow(signedAt, options.now ?? Date.now(), options.toleranceSeconds ?? DEFAULT_TOLERANCE_SECONDS);
   if (window) return window;
-  return { ok: true, keyIndex: matched, signedAt: new Date(signedAt * 1000).toISOString() };
+  return { ok: true, keyIndex: matched, signedAt: new Date(signedAt * 1000).toISOString().replace(".000Z", "Z") };
 }
 
 function prepare(options) {

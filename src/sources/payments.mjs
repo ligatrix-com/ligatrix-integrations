@@ -18,7 +18,7 @@ export const payments = {
   scheme: multiSignature({ id: "webhook-id", timestamp: "webhook-timestamp", signature: "webhook-signature" }),
   normalise(payload) {
     const known = EVENTS[payload.type];
-    if (!known) return { sourceEvent: payload.type, ignored: `the ${payload.type} event does not become a request` };
+    if (!known) return { sourceEvent: payload.type, ignored: `${payload.type} is not used` };
     const object = payload.data.object;
     const order = object.order ? ` on order ${object.order}` : "";
     return {

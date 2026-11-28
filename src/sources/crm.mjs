@@ -40,6 +40,6 @@ export const crm = {
         }),
       };
     }
-    return { sourceEvent: payload.type, ignored: `the ${payload.type} event does not become a request` };
+    return { sourceEvent: payload.type, ignored: `${payload.type} is not used` };
   },
 };

@@ -18,13 +18,3 @@ export function painter(enabled) {
 }
 
 export const plural = (count, word, many = `${word}s`) => `${count} ${count === 1 ? word : many}`;
-
-const ORDINALS = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"];
-
-/** "first" to "tenth" in words, then 11th, 21st, 22nd... */
-export function ordinal(n) {
-  if (n >= 1 && n <= ORDINALS.length) return ORDINALS[n - 1];
-  const teen = n % 100 >= 11 && n % 100 <= 13;
-  const suffix = teen ? "th" : { 1: "st", 2: "nd", 3: "rd" }[n % 10] ?? "th";
-  return `${n}${suffix}`;
-}
