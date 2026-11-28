@@ -5,6 +5,16 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.6] - 2026-11-28
+
+### Fixed
+
+- A signed webhook could still make a dead-letter entry of about 1 MB: a date with a fraction of any length was accepted,
+  copied into the request, and kept whole when delivery failed. A date's fraction of a second now has at most nine
+  digits. And every entry is now measured as written when it is added: past 68 KiB (`DEAD_LETTER_MAX_ENTRY_BYTES`) its
+  webhook or event is replaced by its size and SHA-256 (`bodyOmitted`, `eventOmitted`), so no field, however it got
+  there, can make an entry large. Such an entry is refused on replay instead of sent half.
+
 ## [0.2.5] - 2026-11-28
 
 ### Fixed
