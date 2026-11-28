@@ -16,7 +16,7 @@ When that glue is written in a hurry, the same three failures follow: a forged o
 becomes a second order, and an event that met an outage is lost without anyone knowing. This package is the glue, written
 so that none of the three can happen quietly:
 
-- **Signed.** Every webhook is checked against its source's own signature scheme before its body is read, over the exact
+- **Signed.** Every webhook is checked against its source's own signature scheme before its body is parsed, over the exact
   bytes that were sent, with a replay window in both directions and the previous key still accepted during a key rotation.
 - **Deduped.** Every event becomes one intake request with an idempotency key, `<source>:<id>`. A key that was delivered
   once is never delivered again, whether the copy arrives a second later, a day later or at the same moment.
@@ -214,6 +214,16 @@ against the intake contract; the pipeline end to end, including ten copies at on
 dead-letter entry recovered after a key is added; the listener, including a body that keeps coming past twice the limit
 and is cut off; the CLI in-process and as a real process; and the recorded
 example. CI runs the tests, the lint and `npm run example` on Node.js 20 and 22.
+
+## Part of six
+
+One example company, Corvane Supply Co., runs through six systems that work together:
+[handover](https://github.com/ligatrix-com/ligatrix-handover) ·
+[ledger](https://github.com/ligatrix-com/ligatrix-ledger) ·
+[invoicing](https://github.com/ligatrix-com/ligatrix-invoicing) ·
+[portal](https://github.com/ligatrix-com/ligatrix-portal) ·
+[integrations](https://github.com/ligatrix-com/ligatrix-integrations) ·
+[infra](https://github.com/ligatrix-com/ligatrix-infra).
 
 ## Versioning and support
 

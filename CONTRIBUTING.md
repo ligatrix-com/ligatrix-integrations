@@ -20,7 +20,7 @@ npm run example
 
 ## Commit style
 
-- Write the subject in the imperative, under 72 characters: « Accept ticket.updated events from the helpdesk ».
+- Write the subject in the imperative, under 72 characters: "Accept ticket.updated events from the helpdesk".
 - Use the body to say why the change is needed and what it replaces.
 - Keep commits logical: a refactor and a behaviour change go in separate commits.
 
