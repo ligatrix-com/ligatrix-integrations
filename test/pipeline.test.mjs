@@ -198,13 +198,55 @@ test("an unsigned body over the cap is dead-lettered as its size and hash, not s
   assert.match(again.reason, /too large to keep/);
 });
 
-test("a body at the cap is kept whole", async () => {
+test("a webhook whose stored JSON is exactly at the cap is kept whole, and one byte over is not", async () => {
   const { pipeline } = await makePipeline([201], { deadLetterMaxBodyBytes: 1000 });
-  const webhook = { source: "crm", receivedAt: new Date(T0 * 1000).toISOString(), headers: {}, body: "y".repeat(1000) };
+  const shell = { source: "crm", receivedAt: new Date(T0 * 1000).toISOString(), headers: {}, body: "" };
+  const room = 1000 - Buffer.byteLength(JSON.stringify(shell));
+  const webhook = { ...shell, body: "y".repeat(room) };
+  assert.equal(Buffer.byteLength(JSON.stringify(webhook)), 1000);
   const outcome = await pipeline.handle(webhook);
   const entry = await pipeline.deadLetters.get(outcome.deadLetterId);
   assert.deepEqual(entry.webhook, webhook);
   assert.equal(entry.bodyOmitted, undefined);
+  const over = await pipeline.deadLetters.get((await pipeline.handle({ ...webhook, body: `${webhook.body}y` })).deadLetterId);
+  assert.equal(over.webhook, undefined);
+  assert.equal(over.bodyOmitted.bytes, room + 1);
+});
+
+test("the cap is on the stored JSON: a body of control characters under the byte cap is kept as its size and hash", async () => {
+  const { pipeline } = await makePipeline([201], { deadLetterMaxBodyBytes: 1000 });
+  const body = "\u0001".repeat(200);
+  assert.equal(Buffer.byteLength(body), 200);
+  const outcome = await pipeline.handle({ source: "crm", receivedAt: new Date(T0 * 1000).toISOString(), headers: {}, body });
+  const entry = await pipeline.deadLetters.get(outcome.deadLetterId);
+  assert.equal(entry.webhook, undefined);
+  assert.deepEqual(entry.bodyOmitted, { bytes: 200, sha256: createHash("sha256").update(body).digest("hex") });
+});
+
+test("the cap is on the stored JSON: multi-byte text is measured as written, and lone surrogates (six bytes each) are not kept", async () => {
+  const { pipeline } = await makePipeline([201], { deadLetterMaxBodyBytes: 1000 });
+  const at = new Date(T0 * 1000).toISOString();
+  const kept = await pipeline.handle({ source: "crm", receivedAt: at, headers: {}, body: "\u{1F600}".repeat(100) });
+  assert.equal((await pipeline.deadLetters.get(kept.deadLetterId)).bodyOmitted, undefined);
+  const surrogates = "\ud800".repeat(200);
+  assert.equal(Buffer.byteLength(surrogates), 600);
+  const dropped = await pipeline.handle({ source: "crm", receivedAt: at, headers: {}, body: surrogates });
+  const entry = await pipeline.deadLetters.get(dropped.deadLetterId);
+  assert.equal(entry.webhook, undefined);
+  assert.equal(entry.bodyOmitted.bytes, 600);
+});
+
+test("at the cap, the file stays within entries times the cap plus a fixed overhead per entry", async () => {
+  const cap = 4096;
+  const { pipeline } = await makePipeline([201], { deadLetterMaxBodyBytes: cap, deadLetterMaxEntries: 20 });
+  const at = new Date(T0 * 1000).toISOString();
+  for (let n = 0; n < 40; n += 1) {
+    // control characters: half the cap in raw bytes, six times that once written
+    await pipeline.handle({ source: "crm", receivedAt: at, headers: {}, body: "\u0001".repeat(cap / 2) });
+  }
+  const text = await readFile(pipeline.deadLetters.file.path, "utf8");
+  assert.equal(JSON.parse(text).entries.length, 20);
+  assert.ok(text.length <= 20 * (cap + 1024) + 1024, `file is ${text.length} bytes`);
 });
 
 test("the dead-letter queue keeps at most its cap, dropping resolved entries first and counting what it drops", async () => {

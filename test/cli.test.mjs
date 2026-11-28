@@ -112,6 +112,28 @@ test("dlq list, show and replay", async () => {
   });
 });
 
+test("the dead-letter limits are set with --dead-letter-max-body-bytes and --dead-letter-max-entries, and a bad value is a usage error", async () => {
+  const dir = await tempDir();
+  const record = (name, body) => writeFile(join(dir, `${name}.webhook.json`), JSON.stringify({ source: "crm", receivedAt: new Date().toISOString(), headers: {}, body }));
+  await record("a", "\u0001".repeat(200));
+  await record("b", "small");
+  await record("c", "small too");
+  const store = await tempDir();
+  const env = { INTEGRATIONS_STORE: store, PORTAL_URL: "http://127.0.0.1:9", PORTAL_INTAKE_TOKEN: "t" };
+  const run = await cli(["replay", dir, "--dead-letter-max-body-bytes", "1000", "--dead-letter-max-entries", "2"], { cwd: EXAMPLE, env });
+  assert.equal(run.code, EXIT.FAILED);
+  const file = JSON.parse(await readFile(join(store, "dead-letter.json"), "utf8"));
+  assert.deepEqual([file.entries.length, file.dropped], [2, 1]);
+  assert.ok(file.entries.every((entry) => entry.webhook !== undefined));
+  for (const bad of ["0", "-1", "ten", "1.5"]) {
+    const refused = await cli(["replay", dir, `--dead-letter-max-entries=${bad}`], { cwd: EXAMPLE, env });
+    assert.equal(refused.code, EXIT.USAGE);
+    assert.match(refused.stderr, /--dead-letter-max-entries must be a positive whole number/);
+  }
+  const first = await cli(["replay", dir, "--dead-letter-max-body-bytes", "1000"], { cwd: EXAMPLE, env: { ...env, INTEGRATIONS_STORE: await tempDir() } });
+  assert.equal(first.code, EXIT.FAILED);
+});
+
 test("dlq list on an empty store says so, and needs no portal", async () => {
   const { code, stdout } = await cli(["dlq", "list"], { cwd: EXAMPLE, env: { INTEGRATIONS_STORE: await tempDir() } });
   assert.deepEqual([code, stdout], [EXIT.OK, "The dead-letter queue is empty.\n"]);

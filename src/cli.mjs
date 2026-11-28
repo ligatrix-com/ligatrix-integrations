@@ -55,6 +55,8 @@ Options:
   --config <file>   the configuration file (default: integrations.config.json)
   --store <dir>     the store folder (default: var/integrations)
   --portal <url>    the portal's base address (default: PORTAL_URL)
+  --dead-letter-max-body-bytes <n>   the most JSON bytes of a webhook the dead-letter queue keeps whole (default 65536)
+  --dead-letter-max-entries <n>      the most entries it keeps (default 1000)
   --json            print each outcome as JSON`,
   listen: `Usage: integrations listen [--port <n>] [--host <addr>] [--config <file>] [--store <dir>] [--portal <url>]
 
@@ -65,7 +67,7 @@ moment it arrived. GET /health answers 200. Stops on Ctrl-C.
 Options:
   --port <n>        the port (default 8787)
   --host <addr>     the address to bind (default 127.0.0.1)
-  --config, --store, --portal   as for replay`,
+  --config, --store, --portal and the two dead-letter limits   as for replay`,
   verify: `Usage: integrations verify <file | dir>... [--config <file>] [--json]
 
 Checks each recorded webhook's signature and replay window (measured from
@@ -86,7 +88,7 @@ the current secrets and portal, and resolves those that go through; it
 exits 1 if any stays open.
 
 Options:
-  --config, --store, --portal   as for replay`,
+  --config, --store, --portal and the two dead-letter limits   as for replay`,
   sign: `Usage: integrations sign <payload.json> --source <name> [--at <time>] [--id <id>] [--config <file>]
 
 Signs a payload the way the source signs it, with the secrets configured
@@ -109,7 +111,7 @@ Options:
 Lists the published schemas: the short name, the file and the $id.`,
 };
 
-const COMMON = { config: "string", store: "string", portal: "string" };
+const COMMON = { config: "string", store: "string", portal: "string", "dead-letter-max-body-bytes": "string", "dead-letter-max-entries": "string" };
 const FLAGS = {
   replay: { ...COMMON, json: "boolean" },
   listen: { ...COMMON, port: "string", host: "string" },
@@ -193,6 +195,11 @@ async function configFor(ctx, options) {
   const config = await loadConfig({ cwd: ctx.cwd, env: ctx.env, file: options.config });
   if (options.store) config.storeDir = resolve(ctx.cwd, options.store);
   if (options.portal) config.portal.url = options.portal;
+  for (const [flag, key] of [["dead-letter-max-body-bytes", "deadLetterMaxBodyBytes"], ["dead-letter-max-entries", "deadLetterMaxEntries"]]) {
+    if (options[flag] === undefined) continue;
+    if (!/^[1-9][0-9]*$/.test(options[flag])) throw new UsageError(`--${flag} must be a positive whole number`);
+    config[key] = Number(options[flag]);
+  }
   return config;
 }
 
@@ -203,6 +210,8 @@ function pipelineFor(ctx, config, { needPortal = true } = {}) {
     storeDir: config.storeDir,
     sources: config.sources,
     portal: config.portal,
+    deadLetterMaxBodyBytes: config.deadLetterMaxBodyBytes,
+    deadLetterMaxEntries: config.deadLetterMaxEntries,
     retry: config.delivery,
     fetch: ctx.fetch,
     clock: ctx.clock,

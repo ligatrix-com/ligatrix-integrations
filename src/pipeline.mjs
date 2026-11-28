@@ -9,16 +9,17 @@ import { receive } from "./receive.mjs";
 import { createHash } from "node:crypto";
 import { DeadLetterQueue, IdempotencyStore } from "./store.mjs";
 
-/** The largest webhook body, in bytes, the dead-letter queue keeps whole. */
+/** The largest a webhook may be, in bytes of the JSON written to the file, for the dead-letter queue to keep it whole. */
 export const DEAD_LETTER_MAX_BODY_BYTES = 64 * 1024;
 
-// A webhook whose body is over the cap is not kept: the entry says how big it was
-// and its SHA-256, so it can still be matched to the sender's own log.
+// A webhook whose stored form is over the cap is not kept: the entry says how big its body was
+// and its SHA-256, so it can still be matched to the sender's own log. The cap is measured on
+// the JSON that is written (a control character becomes six bytes there, a lone surrogate six),
+// not on the raw body, so the file's size follows from the cap.
 function capped(webhook, maxBodyBytes) {
   if (typeof webhook?.body !== "string") return { webhook };
-  const bytes = Buffer.byteLength(webhook.body);
-  if (bytes <= maxBodyBytes) return { webhook };
-  return { bodyOmitted: { bytes, sha256: createHash("sha256").update(webhook.body).digest("hex") } };
+  if (Buffer.byteLength(JSON.stringify(webhook)) <= maxBodyBytes) return { webhook };
+  return { bodyOmitted: { bytes: Buffer.byteLength(webhook.body), sha256: createHash("sha256").update(webhook.body).digest("hex") } };
 }
 
 /**
@@ -26,7 +27,7 @@ function capped(webhook, maxBodyBytes) {
  * @param options.sources    { <source>: { secrets: [...], toleranceSeconds? } }
  * @param options.portal     { url, token } of the intake API
  * @param options.retry      { maxAttempts, baseDelayMs, maxDelayMs, timeoutMs }
- * @param options.deadLetterMaxBodyBytes  largest body kept whole in the queue (default 64 KiB)
+ * @param options.deadLetterMaxBodyBytes  largest webhook, as the JSON written, kept whole in the queue (default 64 KiB)
  * @param options.deadLetterMaxEntries    most entries the queue keeps (default 1000)
  * @param options.fetch, options.clock, options.random   injectable for tests
  */

@@ -5,6 +5,19 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.2] - 2026-11-28
+
+### Fixed
+
+- The dead-letter body cap measured raw bytes, but a webhook is stored as escaped JSON: a 64 KiB body of control
+  characters was written as 393,663 bytes. The cap now measures the JSON written for the webhook, so the file's size
+  follows from it; past the cap the entry keeps the body's size and SHA-256 only. Tests for control characters, lone
+  surrogates and multi-byte text added.
+
+### Added
+
+- `--dead-letter-max-body-bytes` and `--dead-letter-max-entries` on `replay`, `listen` and `dlq`.
+
 ## [0.2.1] - 2026-11-28
 
 ### Fixed
