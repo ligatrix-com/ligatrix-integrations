@@ -246,7 +246,23 @@ test("at the cap, the file stays within entries times the cap plus a fixed overh
   }
   const text = await readFile(pipeline.deadLetters.file.path, "utf8");
   assert.equal(JSON.parse(text).entries.length, 20);
-  assert.ok(text.length <= 20 * (cap + 1024) + 1024, `file is ${text.length} bytes`);
+  assert.ok(Buffer.byteLength(text) <= 20 * (cap + 1024) + 1024, `file is ${Buffer.byteLength(text)} bytes`);
+});
+
+test("a webhook of many short headers just under the cap is kept, and the file still holds no more than entries times the cap", async () => {
+  const cap = 4096;
+  const { pipeline } = await makePipeline([201], { deadLetterMaxBodyBytes: cap, deadLetterMaxEntries: 20 });
+  const at = new Date(T0 * 1000).toISOString();
+  const headers = {};
+  for (let n = 0; Buffer.byteLength(JSON.stringify({ source: "crm", receivedAt: at, headers, body: "x" })) < cap - 16; n += 1) headers[`x-h${n}`] = "1";
+  const webhook = { source: "crm", receivedAt: at, headers, body: "x" };
+  assert.ok(Object.keys(headers).length > 200);
+  for (let n = 0; n < 40; n += 1) {
+    const result = await pipeline.handle(structuredClone(webhook));
+    assert.equal((await pipeline.deadLetters.get(result.deadLetterId)).bodyOmitted, undefined, "kept whole");
+  }
+  const bytes = Buffer.byteLength(await readFile(pipeline.deadLetters.file.path, "utf8"));
+  assert.ok(bytes <= 20 * (cap + 1024) + 1024, `file is ${bytes} bytes`);
 });
 
 test("the dead-letter queue keeps at most its cap, dropping resolved entries first and counting what it drops", async () => {

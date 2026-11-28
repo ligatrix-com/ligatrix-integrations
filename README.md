@@ -217,7 +217,7 @@ npm test
 npm run lint
 ```
 
-180 tests on `node:test`: for each of the four sources, a fresh signature, the edge of the window, too old, from the future,
+181 tests on `node:test`: for each of the four sources, a fresh signature, the edge of the window, too old, from the future,
 a tampered body, a wrong secret, a rotated key, a missing header and header names in any case; malformed headers per scheme;
 the schemas and the byte-for-byte copy of the intake schema; the atomic store across four processes; delivery and retry
 under a fake clock (503, 429 with `Retry-After`, network errors, a timeout, every final 4xx, exhausted attempts); the receiver
