@@ -80,6 +80,13 @@ Receives live webhooks on `POST /webhooks/<source>` and answers each sender:
 
 `GET /health` answers 200. A live webhook's replay window is measured from the moment it arrived.
 
+**Two caps keep the dead-letter queue small.** An entry keeps the webhook for replay only when its body is at most 64 KiB
+(`DEAD_LETTER_MAX_BODY_BYTES`, set with `deadLetterMaxBodyBytes`). A larger body is not stored: the entry records
+`bodyOmitted` with its size in bytes and its SHA-256, so it can be matched to the sender's own log, and it cannot be
+replayed. The queue holds at most 1,000 entries (`DEAD_LETTER_MAX_ENTRIES`, set with `deadLetterMaxEntries`). Past that,
+the oldest resolved entries are removed first, then the oldest open ones, and the file's `dropped` count says how many
+went. At the defaults the file stays near 64 MB at its largest.
+
 ### `integrations dlq list [--all] [--json]`, `dlq show <id>`, `dlq replay <id>... | --all`
 
 ```text
@@ -206,7 +213,7 @@ npm test
 npm run lint
 ```
 
-173 tests on `node:test`: for each of the four sources, a fresh signature, the edge of the window, too old, from the future,
+176 tests on `node:test`: for each of the four sources, a fresh signature, the edge of the window, too old, from the future,
 a tampered body, a wrong secret, a rotated key, a missing header and header names in any case; malformed headers per scheme;
 the schemas and the byte-for-byte copy of the intake schema; the atomic store across four processes; delivery and retry
 under a fake clock (503, 429 with `Retry-After`, network errors, a timeout, every final 4xx, exhausted attempts); the receiver

@@ -52,6 +52,7 @@ export interface DeadLetter {
   attempts: number;
   lastStatus?: number;
   webhook?: Webhook;
+  bodyOmitted?: { bytes: number; sha256: string };
   event?: IntegrationEvent;
   replays: { at: string; outcome: string }[];
 }
@@ -183,8 +184,11 @@ export class IdempotencyStore {
   all(): Promise<Record<string, KeyEntry>>;
 }
 
+export const DEAD_LETTER_MAX_ENTRIES: number;
+export const DEAD_LETTER_MAX_BODY_BYTES: number;
+
 export class DeadLetterQueue {
-  constructor(dir: string);
+  constructor(dir: string, options?: { maxEntries?: number });
   add(fields: Omit<DeadLetter, "id" | "status" | "replays">): Promise<DeadLetter>;
   list(options?: { all?: boolean }): Promise<DeadLetter[]>;
   get(id: string): Promise<DeadLetter | undefined>;
@@ -249,6 +253,8 @@ export function createPipeline(options: {
   clock?: Clock;
   random?: () => number;
   leaseMs?: number;
+  deadLetterMaxEntries?: number;
+  deadLetterMaxBodyBytes?: number;
 }): Pipeline;
 
 export function createWebhookServer(options: { pipeline: Pipeline; clock?: Pick<Clock, "now">; maxBytes?: number; onOutcome?: (outcome: Outcome) => void }): Server;

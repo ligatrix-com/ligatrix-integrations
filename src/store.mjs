@@ -165,10 +165,20 @@ export class IdempotencyStore {
   }
 }
 
-/** The dead-letter queue: numbered entries, opened by a failure, resolved by a replay. */
+/** The most entries the dead-letter queue keeps. */
+export const DEAD_LETTER_MAX_ENTRIES = 1000;
+
+/**
+ * The dead-letter queue: numbered entries, opened by a failure, resolved by a replay.
+ * It holds at most `maxEntries`. When an entry is added past that, the oldest resolved
+ * entries go first, then the oldest open ones, and `dropped` counts every entry removed
+ * that way, so a flood of refused webhooks cannot grow the file without end.
+ */
 export class DeadLetterQueue {
-  constructor(dir) {
+  constructor(dir, { maxEntries = DEAD_LETTER_MAX_ENTRIES } = {}) {
+    if (!Number.isInteger(maxEntries) || maxEntries < 1) throw new Error("maxEntries must be a positive integer");
     this.file = new JsonFile(join(dir, "dead-letter.json"), { next: 1, entries: [] });
+    this.maxEntries = maxEntries;
   }
 
   /** Add an entry and return it with its id, `DLQ-0001` and up. */
@@ -177,6 +187,11 @@ export class DeadLetterQueue {
       const entry = { id: `DLQ-${String(data.next).padStart(4, "0")}`, status: "open", replays: [], ...fields };
       data.next += 1;
       data.entries.push(entry);
+      while (data.entries.length > this.maxEntries) {
+        const oldest = data.entries.findIndex((item) => item.status === "resolved");
+        data.entries.splice(oldest === -1 ? 0 : oldest, 1);
+        data.dropped = (data.dropped ?? 0) + 1;
+      }
       return entry;
     });
   }

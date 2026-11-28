@@ -18,6 +18,16 @@
     "attempts": { "description": "Delivery attempts made; 0 when it never reached delivery.", "type": "integer", "minimum": 0 },
     "lastStatus": { "description": "The last HTTP status the portal answered, when it answered.", "type": "integer", "minimum": 100, "maximum": 599 },
     "webhook": { "$ref": "https://github.com/ligatrix-com/ligatrix-integrations/schemas/webhook.schema.json" },
+    "bodyOmitted": {
+      "description": "The webhook body was over the cap and is not kept: its size in bytes and SHA-256.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bytes", "sha256"],
+      "properties": {
+        "bytes": { "type": "integer", "minimum": 1 },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
     "event": { "$ref": "https://github.com/ligatrix-com/ligatrix-integrations/schemas/event.schema.json" },
     "replays": {
       "type": "array",

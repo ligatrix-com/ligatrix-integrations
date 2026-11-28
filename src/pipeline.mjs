@@ -6,19 +6,34 @@
 
 import { deliver as deliverRequest, systemClock } from "./deliver.mjs";
 import { receive } from "./receive.mjs";
+import { createHash } from "node:crypto";
 import { DeadLetterQueue, IdempotencyStore } from "./store.mjs";
+
+/** The largest webhook body, in bytes, the dead-letter queue keeps whole. */
+export const DEAD_LETTER_MAX_BODY_BYTES = 64 * 1024;
+
+// A webhook whose body is over the cap is not kept: the entry says how big it was
+// and its SHA-256, so it can still be matched to the sender's own log.
+function capped(webhook, maxBodyBytes) {
+  if (typeof webhook?.body !== "string") return { webhook };
+  const bytes = Buffer.byteLength(webhook.body);
+  if (bytes <= maxBodyBytes) return { webhook };
+  return { bodyOmitted: { bytes, sha256: createHash("sha256").update(webhook.body).digest("hex") } };
+}
 
 /**
  * @param options.storeDir   folder holding idempotency.json and dead-letter.json
  * @param options.sources    { <source>: { secrets: [...], toleranceSeconds? } }
  * @param options.portal     { url, token } of the intake API
  * @param options.retry      { maxAttempts, baseDelayMs, maxDelayMs, timeoutMs }
+ * @param options.deadLetterMaxBodyBytes  largest body kept whole in the queue (default 64 KiB)
+ * @param options.deadLetterMaxEntries    most entries the queue keeps (default 1000)
  * @param options.fetch, options.clock, options.random   injectable for tests
  */
-export function createPipeline({ storeDir, sources = {}, portal = {}, retry, fetch, clock = systemClock, random, leaseMs } = {}) {
+export function createPipeline({ storeDir, sources = {}, portal = {}, retry, fetch, clock = systemClock, random, leaseMs, deadLetterMaxEntries, deadLetterMaxBodyBytes = DEAD_LETTER_MAX_BODY_BYTES } = {}) {
   if (!storeDir) throw new Error("createPipeline needs storeDir");
   const keys = new IdempotencyStore(storeDir, { leaseMs });
-  const deadLetters = new DeadLetterQueue(storeDir);
+  const deadLetters = new DeadLetterQueue(storeDir, { maxEntries: deadLetterMaxEntries });
   const now = () => new Date(clock.now());
 
   const receiveOptions = (webhook, windowFrom) => ({
@@ -67,7 +82,7 @@ export function createPipeline({ storeDir, sources = {}, portal = {}, retry, fet
         receivedAt: webhook.receivedAt ?? now().toISOString(),
         attempts: 0,
         // a record that is not a valid webhook is described by the reason, not kept
-        ...(received.code === "bad-webhook" ? {} : { webhook }),
+        ...(received.code === "bad-webhook" ? {} : capped(webhook, deadLetterMaxBodyBytes)),
       });
       return { result: "dead-lettered", stage: received.stage, code: received.code, reason: received.reason, errors: received.errors, deadLetterId: entry.id, source: entry.source };
     }
@@ -101,7 +116,7 @@ export function createPipeline({ storeDir, sources = {}, portal = {}, retry, fet
     if (entry.stage === "deliver") {
       outcome = await deliverEvent(entry.event);
     } else if (!entry.webhook) {
-      outcome = { result: "refused", stage: entry.stage, reason: "the entry holds no valid webhook to try again" };
+      outcome = { result: "refused", stage: entry.stage, reason: entry.bodyOmitted ? "the body was too large to keep, so the entry cannot be tried again" : "the entry holds no valid webhook to try again" };
     } else {
       const received = await receive(entry.webhook, receiveOptions(entry.webhook, Date.parse(entry.webhook.receivedAt)));
       if (received.status === "refused") outcome = { result: "refused", stage: received.stage, reason: received.reason };

@@ -1,5 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { createPipeline } from "../src/pipeline.mjs";
 import { loadSchemas } from "../src/schema.mjs";
 import { CURRENT, PREVIOUS, T0, fakeClock, payload, scriptedFetch, signed, tempDir } from "../test-support/helpers.mjs";
@@ -178,4 +181,41 @@ test("replaying an id that does not exist says so", async () => {
   const { pipeline } = await makePipeline();
   assert.deepEqual(await pipeline.replay("DLQ-0999"), { result: "missing", deadLetterId: "DLQ-0999" });
   assert.throws(() => createPipeline({}), /needs storeDir/);
+});
+
+test("an unsigned body over the cap is dead-lettered as its size and hash, not stored", async () => {
+  const { pipeline } = await makePipeline([201], { deadLetterMaxBodyBytes: 1000 });
+  const body = "x".repeat(5000);
+  const outcome = await pipeline.handle({ source: "crm", receivedAt: new Date(T0 * 1000).toISOString(), headers: {}, body });
+  assert.equal(outcome.result, "dead-lettered");
+  const entry = await pipeline.deadLetters.get(outcome.deadLetterId);
+  assert.equal(entry.webhook, undefined);
+  assert.deepEqual(entry.bodyOmitted, { bytes: 5000, sha256: createHash("sha256").update(body).digest("hex") });
+  const { validate } = await loadSchemas();
+  assert.deepEqual(validate("dead-letter", entry).errors, []);
+  const again = await pipeline.replay(outcome.deadLetterId);
+  assert.equal(again.result, "refused");
+  assert.match(again.reason, /too large to keep/);
+});
+
+test("a body at the cap is kept whole", async () => {
+  const { pipeline } = await makePipeline([201], { deadLetterMaxBodyBytes: 1000 });
+  const webhook = { source: "crm", receivedAt: new Date(T0 * 1000).toISOString(), headers: {}, body: "y".repeat(1000) };
+  const outcome = await pipeline.handle(webhook);
+  const entry = await pipeline.deadLetters.get(outcome.deadLetterId);
+  assert.deepEqual(entry.webhook, webhook);
+  assert.equal(entry.bodyOmitted, undefined);
+});
+
+test("the dead-letter queue keeps at most its cap, dropping resolved entries first and counting what it drops", async () => {
+  const { pipeline } = await makePipeline([201], { deadLetterMaxEntries: 3 });
+  const flood = (n) => pipeline.handle({ source: "crm", receivedAt: new Date(T0 * 1000).toISOString(), headers: {}, body: `junk ${n}` });
+  for (let n = 1; n <= 3; n += 1) await flood(n);
+  await pipeline.deadLetters.recordReplay("DLQ-0002", { outcome: "ignored", resolved: true });
+  await flood(4);
+  assert.deepEqual((await pipeline.deadLetters.list({ all: true })).map((e) => e.id), ["DLQ-0001", "DLQ-0003", "DLQ-0004"]);
+  await flood(5);
+  assert.deepEqual((await pipeline.deadLetters.list({ all: true })).map((e) => e.id), ["DLQ-0003", "DLQ-0004", "DLQ-0005"]);
+  const file = JSON.parse(await readFile(join(pipeline.deadLetters.file.path), "utf8"));
+  assert.equal(file.dropped, 2);
 });
